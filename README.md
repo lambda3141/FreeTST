@@ -10,7 +10,7 @@
 
 ## Why this exists
 
-I built FreeTST for personal use in my own workspace because Schoolhouse Test is slow as balls. Because it is built around my own workflow, it intentionally focuses on Single Best Answer (SBA) MCQs and Short Answer Questions (SAQs) without image clutter or the dozen other question types I never touch.
+I built FreeTST for personal use in my own workspace because Schoolhouse Test is painfully slow and heavy. Because it is built around my own workflow, it intentionally focuses on Single Best Answer (SBA) MCQs and Short Answer Questions (SAQs) without image clutter or the dozen other question types I never touch.
 
 ## Features
 

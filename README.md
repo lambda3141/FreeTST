@@ -31,6 +31,10 @@ npm run tauri build
 
 See [docs/PLAN.md](docs/PLAN.md) for the architecture notes.
 
+## Code Signing Policy
+
+Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for details and privacy policy.
+
 ## License
 
 MIT

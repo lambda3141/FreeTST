@@ -242,10 +242,12 @@ function buildShortAnswerXml(item: ShortAnswerItem, derived: DerivedFields): str
 
 function buildMultipleChoiceXml(item: MultipleChoiceItem, derived: DerivedFields): string {
   const raw = item.rawProperties ?? {};
+  const safeRandomLimit = Math.max(2, item.randomActivationLimit || item.choices.length || 4);
+  const safeColumns = Math.max(1, item.numberOfChoicesColumns || 1);
   const defaults: Array<[string, string, string]> = [
     ['RandomActivation', 'Boolean', boolStr(item.randomActivation)],
-    ['RandomActivationLimit', 'Int32', String(item.randomActivationLimit)],
-    ['NumberOfChoicesColumns', 'Int32', String(item.numberOfChoicesColumns)],
+    ['RandomActivationLimit', 'Int32', String(safeRandomLimit)],
+    ['NumberOfChoicesColumns', 'Int32', String(safeColumns)],
     ['IsQuestion', 'Boolean', 'True'],
     ['IsSample', 'Boolean', boolStr(item.isSample)],
     ['UseLocalSettings', 'Boolean', raw.UseLocalSettings?.value ?? 'False'],

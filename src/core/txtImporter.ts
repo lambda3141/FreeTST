@@ -175,7 +175,7 @@ function parseMcqBlocks(
         text: opt.text,
         isCorrect,
         locked: false,
-        active: 1,
+        active: 0,
       };
     });
 
@@ -211,7 +211,7 @@ function parseMcqBlocks(
       choices,
       numberOfChoicesColumns: 1,
       randomActivation: false,
-      randomActivationLimit: 0,
+      randomActivationLimit: Math.max(2, choices.length),
     };
 
     items.push(item);

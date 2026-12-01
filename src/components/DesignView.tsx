@@ -326,7 +326,7 @@ function McqEditor({
       text: '',
       isCorrect: false,
       locked: false,
-      active: 1,
+      active: 0,
     };
     onChange((prev) => ({
       ...prev,

@@ -47,12 +47,12 @@ function createNewMcq(index: number): MultipleChoiceItem {
     originalIndex: index,
     numberOfChoicesColumns: 1,
     randomActivation: false,
-    randomActivationLimit: 0,
+    randomActivationLimit: 4,
     choices: [
-      { id: makeId(), text: '', isCorrect: true, locked: false, active: 1 },
-      { id: makeId(), text: '', isCorrect: false, locked: false, active: 1 },
-      { id: makeId(), text: '', isCorrect: false, locked: false, active: 1 },
-      { id: makeId(), text: '', isCorrect: false, locked: false, active: 1 },
+      { id: makeId(), text: '', isCorrect: true, locked: false, active: 0 },
+      { id: makeId(), text: '', isCorrect: false, locked: false, active: 0 },
+      { id: makeId(), text: '', isCorrect: false, locked: false, active: 0 },
+      { id: makeId(), text: '', isCorrect: false, locked: false, active: 0 },
     ],
   };
 }

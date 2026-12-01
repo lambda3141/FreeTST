@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <rect x="0" y="0" width="1024" height="1024" fill="#005a9e" />
+  <rect x="154" y="154" width="716" height="716" fill="#ffffff" />
+
+  <!-- Row 1: empty MCQ bubble + bar -->
+  <circle cx="320" cy="330" r="54" fill="none" stroke="#222222" stroke-width="20" />
+  <rect x="430" y="308" width="338" height="44" fill="#222222" />
+
+  <!-- Row 2: filled red MCQ answer bubble + bar -->
+  <circle cx="320" cy="512" r="64" fill="#cc0000" />
+  <rect x="430" y="490" width="338" height="44" fill="#222222" />
+
+  <!-- Row 3: empty MCQ bubble + bar -->
+  <circle cx="320" cy="694" r="54" fill="none" stroke="#222222" stroke-width="20" />
+  <rect x="430" y="672" width="338" height="44" fill="#222222" />
+</svg>

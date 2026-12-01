@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { plainTextToRtf, rtfToPlainText } from './rtf';
 import { argbIntToHex, createEmptyTestDocument, hexToArgbInt, parseTstXml } from './tstParser';
@@ -45,10 +45,9 @@ describe('color conversion', () => {
   });
 });
 
-describe('SAQ .tst file (20 ShortAnswer items)', () => {
-  const rawXml = readFileSync(SAQ_FILE, 'utf8');
-
+describe.runIf(existsSync(SAQ_FILE))('SAQ .tst file (20 ShortAnswer items)', () => {
   it('parses all 20 ShortAnswer items and document options accurately', () => {
+    const rawXml = readFileSync(SAQ_FILE, 'utf8');
     const doc = parseTstXml(rawXml);
     expect(doc.rawXmlSource).toBe(rawXml);
     expect(doc.info.application).toBe('Schoolhouse Test 6');
@@ -81,6 +80,7 @@ describe('SAQ .tst file (20 ShortAnswer items)', () => {
   });
 
   it('performs lossless two-way round-trip preserving untouched sections and updating edits', () => {
+    const rawXml = readFileSync(SAQ_FILE, 'utf8');
     const doc = parseTstXml(rawXml);
     const first = doc.items[0] as ShortAnswerItem;
     first.stem = 'Updated SAQ stem: list signs of air embolism?';
@@ -119,10 +119,9 @@ describe('SAQ .tst file (20 ShortAnswer items)', () => {
   });
 });
 
-describe('MCQ .tst file (80 MultipleChoice items)', () => {
-  const rawXml = readFileSync(MCQ_FILE, 'utf8');
-
+describe.runIf(existsSync(MCQ_FILE))('MCQ .tst file (80 MultipleChoice items)', () => {
   it('parses all 80 MultipleChoice items and choices accurately', () => {
+    const rawXml = readFileSync(MCQ_FILE, 'utf8');
     const doc = parseTstXml(rawXml);
     expect(doc.items).toHaveLength(80);
     expect(doc.items.every((item) => item.type === 'MultipleChoice')).toBe(true);
@@ -139,6 +138,7 @@ describe('MCQ .tst file (80 MultipleChoice items)', () => {
   });
 
   it('performs lossless two-way round-trip with choice edits', () => {
+    const rawXml = readFileSync(MCQ_FILE, 'utf8');
     const doc = parseTstXml(rawXml);
     const q4 = doc.items[3] as MultipleChoiceItem;
     q4.choices[0].text = 'Edited distractor A';

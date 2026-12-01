@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { findDuplicates } from './duplicates';
 import { randomizeTestDocument } from './randomizer';
@@ -194,7 +194,9 @@ describe('txtImporter', () => {
     expect((result.items[0] as ShortAnswerItem).answer).toBe('');
   });
 
-  it('imports real MCQ file E:\\Work\\Dialysis\\Exam\\Finals\\6th\\MCQs A.txt cleanly', () => {
+  it.runIf(existsSync('E:\\Work\\Dialysis\\Exam\\Finals\\6th\\MCQs A.txt'))(
+    'imports real MCQ file E:\\Work\\Dialysis\\Exam\\Finals\\6th\\MCQs A.txt cleanly',
+    () => {
     const content = readFileSync('E:\\Work\\Dialysis\\Exam\\Finals\\6th\\MCQs A.txt', 'utf8');
     const result = importTxtQuestions(content);
 
@@ -216,7 +218,9 @@ describe('txtImporter', () => {
     expect(first.choices[1].text).toContain('135/85');
   });
 
-  it('imports real SAQ file E:\\Work\\Dialysis\\Exam\\Finals\\6th\\SAQs A.txt cleanly', () => {
+  it.runIf(existsSync('E:\\Work\\Dialysis\\Exam\\Finals\\6th\\SAQs A.txt'))(
+    'imports real SAQ file E:\\Work\\Dialysis\\Exam\\Finals\\6th\\SAQs A.txt cleanly',
+    () => {
     const content = readFileSync('E:\\Work\\Dialysis\\Exam\\Finals\\6th\\SAQs A.txt', 'utf8');
     const result = importTxtQuestions(content);
 

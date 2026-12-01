@@ -10,7 +10,22 @@ export interface DocumentViewProps {
 function formatMarks(marks: number, format: DocumentOptions['marksFormat']): string {
   if (format === 'Brackets') return `[${marks}]`;
   if (format === 'Parentheses') return `(${marks})`;
-  return `${marks} ${marks === 1 ? 'mark' : 'marks'}`;
+  return `___/${marks}`;
+}
+
+function resolveTokens(text: string, doc: TestDocument): string {
+  if (!text) return '';
+  const today = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+  return text
+    .replace(/<D>/gi, today)
+    .replace(/<V>/gi, String(doc.testOptions.currentTestVersion))
+    .replace(/<SN>/gi, doc.testOptions.serialNumber || '')
+    .replace(/<P>|\[Page\]/gi, '1');
 }
 
 function choiceLabel(idx: number, lettering: DocumentOptions['mcLettering']): string {
@@ -48,9 +63,9 @@ export function DocumentView({
         >
           {opts.header.visible && (
             <div className="paper-header">
-              <span>{opts.header.field1}</span>
-              <span>{opts.header.field2}</span>
-              <span>{opts.header.field3}</span>
+              <span>{resolveTokens(opts.header.field1, doc)}</span>
+              <span>{resolveTokens(opts.header.field2, doc)}</span>
+              <span>{resolveTokens(opts.header.field3, doc)}</span>
             </div>
           )}
 
@@ -138,17 +153,30 @@ export function DocumentView({
 
                   {item.type === 'ShortAnswer' && (
                     <>
-                      {showAnswerKey && item.answer.trim() && (
-                        <div className="paper-saq-answer" style={{ color: keyColor }}>
-                          {item.answer}
-                        </div>
-                      )}
-                      {opts.answerLinesVisible && (
-                        <div className="paper-saq-lines">
-                          {Array.from({ length: getSaqLineCount(item) }).map((_, lineIdx) => (
-                            <div key={lineIdx} className="paper-saq-line" />
-                          ))}
-                        </div>
+                      {showAnswerKey && item.answer.trim() ? (
+                        <>
+                          <div
+                            className={`paper-saq-answer${opts.answerLinesVisible ? ' with-lines' : ''}`}
+                            style={{ color: keyColor }}
+                          >
+                            {item.answer}
+                          </div>
+                          {opts.answerLinesVisible && item.extraLines > 0 && (
+                            <div className="paper-saq-lines" style={{ marginTop: 0 }}>
+                              {Array.from({ length: item.extraLines }).map((_, lineIdx) => (
+                                <div key={lineIdx} className="paper-saq-line" />
+                              ))}
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        opts.answerLinesVisible && (
+                          <div className="paper-saq-lines">
+                            {Array.from({ length: getSaqLineCount(item) }).map((_, lineIdx) => (
+                              <div key={lineIdx} className="paper-saq-line" />
+                            ))}
+                          </div>
+                        )
                       )}
                     </>
                   )}
@@ -159,9 +187,9 @@ export function DocumentView({
 
           {opts.footer.visible && (
             <div className="paper-footer">
-              <span>{opts.footer.field1}</span>
-              <span>{opts.footer.field2}</span>
-              <span>{opts.footer.field3}</span>
+              <span>{resolveTokens(opts.footer.field1, doc)}</span>
+              <span>{resolveTokens(opts.footer.field2, doc)}</span>
+              <span>{resolveTokens(opts.footer.field3, doc)}</span>
             </div>
           )}
         </article>

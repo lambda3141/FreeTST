@@ -73,7 +73,10 @@ export function SolutionView({
                 )}
 
                 {item.type === 'ShortAnswer' && !sol.hideShortAnswer && (
-                  <div className="paper-saq-answer" style={{ color: keyColor }}>
+                  <div
+                    className={`paper-saq-answer${opts.answerLinesVisible ? ' with-lines' : ''}`}
+                    style={{ color: keyColor }}
+                  >
                     {item.answer || '(no model answer)'}
                   </div>
                 )}

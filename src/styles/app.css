@@ -670,6 +670,20 @@ textarea {
   white-space: pre-wrap;
 }
 
+.paper-saq-answer.with-lines {
+  line-height: 22px;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 21px,
+    #555555 21px,
+    #555555 22px
+  );
+  background-position: 0 0;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
 .paper-q-notes {
   margin-top: 4px;
   margin-left: 24px;

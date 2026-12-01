@@ -1,6 +1,6 @@
 [package]
 name = "freetst"
-version = "0.1.0"
+version = "0.1.1"
 description = "FreeTST - FOSS alternative to Schoolhouse Test 6"
 authors = ["Dr. Osama Saleem Asadullah"]
 edition = "2021"

@@ -43,7 +43,10 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: 'FreeTST ${{ github.ref_name }}'
-          releaseBody: 'Automated Windows release build of FreeTST. See the attached MSI installer and portable executable.'
+          releaseBody: |
+            Automated Windows release build of FreeTST. See [CHANGELOG.md](https://github.com/lambda3141/FreeTST/blob/main/CHANGELOG.md) for what changed.
+
+            Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). See [CODE_SIGNING_POLICY.md](https://github.com/lambda3141/FreeTST/blob/main/CODE_SIGNING_POLICY.md).
           releaseDraft: false
           prerelease: false
 

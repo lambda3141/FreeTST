@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to FreeTST are documented in this file.
+
+## [0.1.1] - 2026-12-01
+
+### Fixed
+- SAQ model answers in Key View and Solution View now sit directly on ruled horizontal answer lines instead of printing above a duplicate block of blank lines.
+- Resolved Schoolhouse Test header and footer tokens (`<D>`, `<V>`, `<SN>`, `<P>`, `[Page]`) so dates and metadata render properly instead of literal tokens.
+- Matched Schoolhouse Test's horizontal marks format (`___/1`).
+- Clamped `RandomActivationLimit` (>= 2), `NumberOfChoicesColumns` (>= 1), and `ChoiceItem.Active` (`0`) so newly created and `.txt`-imported MCQs open cleanly in Schoolhouse Test 6 without `RadSpinEditor` range errors.
+
+### Added
+- Vector SVG app icon (`assets/icon.svg`) and regenerated Windows `.ico`/PNG icon bundle.
+- `CODE_SIGNING_POLICY.md` for SignPath Foundation open-source code signing.
+- Automated GitHub Actions Windows release workflow for `v*` tags.
+
+## [0.1.0] - 2026-12-01
+
+### Added
+- Initial standalone Windows desktop release built with Tauri v2 (React + TypeScript + Rust + WebView2).
+- Lossless two-way Schoolhouse Test 6 (`.tst`) XML parser, serializer, and Calibri RTF wrapper.
+- Direct plain-text `.txt` importer for SBA MCQs and SAQs with automatic `Q1.`/`1.` prefix stripping.
+- Design View, Document View (with Answer Key toggle), Answer Sheet View, and Solution View with `@media print` / `@page` PDF printing.
+- Deterministic seeded version randomization, find/replace, bulk marks, and duplicate stem detection.
+- Windows MSI installer with `.tst` file association and CLI startup file opening.

@@ -22,7 +22,6 @@ All notable changes to FreeTST are documented in this file.
 
 ### Added
 - Vector SVG app icon (`assets/icon.svg`) and regenerated Windows `.ico`/PNG icon bundle.
-- `CODE_SIGNING_POLICY.md` for SignPath Foundation open-source code signing.
 - Automated GitHub Actions Windows release workflow for `v*` tags.
 
 ## [0.1.0] - 2026-12-01

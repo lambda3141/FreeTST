@@ -36,6 +36,28 @@ jobs:
       - name: Run unit tests
         run: npm test
 
+      - name: Extract release notes from CHANGELOG.md
+        id: changelog
+        shell: pwsh
+        run: |
+          $ver = "${{ github.ref_name }}" -replace '^v', ''
+          $notes = ""
+          if (Test-Path "CHANGELOG.md") {
+            $raw = Get-Content "CHANGELOG.md" -Raw
+            $m = [regex]::Match($raw, "(?ms)^## \[" + [regex]::Escape($ver) + "\][^\r\n]*\r?\n(.*?)(?=\r?\n## \[|\z)")
+            if ($m.Success) {
+              $notes = $m.Groups[1].Value.Trim()
+            }
+          }
+          if (-not $notes) {
+            $notes = "Automated Windows release build of FreeTST."
+          }
+          $body = "$notes`n`nFull changelog: [CHANGELOG.md](https://github.com/lambda3141/FreeTST/blob/main/CHANGELOG.md)"
+          $delim = "CHANGELOG_EOF"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "body<<$delim"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value $body
+          Add-Content -Path $env:GITHUB_OUTPUT -Value $delim
+
       - name: Build and publish Tauri MSI release
         uses: tauri-apps/tauri-action@v0
         env:
@@ -43,10 +65,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: 'FreeTST ${{ github.ref_name }}'
-          releaseBody: |
-            Automated Windows release build of FreeTST. See [CHANGELOG.md](https://github.com/lambda3141/FreeTST/blob/main/CHANGELOG.md) for what changed.
-
-            Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). See [CODE_SIGNING_POLICY.md](https://github.com/lambda3141/FreeTST/blob/main/CODE_SIGNING_POLICY.md).
+          releaseBody: ${{ steps.changelog.outputs.body }}
           releaseDraft: false
           prerelease: false
 

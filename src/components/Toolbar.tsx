@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import type { ViewMode } from '../core/types';
 
 export interface ToolbarProps {
@@ -7,7 +8,9 @@ export interface ToolbarProps {
   onOpen: () => void;
   onSave: () => void;
   onSaveAs: () => void;
-  onOpenImport: () => void;
+  onOpenImportTxt: () => void;
+  onOpenImportTst: () => void;
+  onOpenExportTxt: () => void;
   onAddMcq: () => void;
   onAddSaq: () => void;
   onDeleteSelected: () => void;
@@ -17,6 +20,8 @@ export interface ToolbarProps {
   onOpenDuplicates: () => void;
   onPrint: () => void;
 }
+
+type OpenMenu = 'import' | 'export' | null;
 
 const VIEW_TABS: { id: ViewMode; label: string }[] = [
   { id: 'design', label: 'Design' },
@@ -32,7 +37,9 @@ export function Toolbar({
   onOpen,
   onSave,
   onSaveAs,
-  onOpenImport,
+  onOpenImportTxt,
+  onOpenImportTst,
+  onOpenExportTxt,
   onAddMcq,
   onAddSaq,
   onDeleteSelected,
@@ -42,8 +49,31 @@ export function Toolbar({
   onOpenDuplicates,
   onPrint,
 }: ToolbarProps) {
+  const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
+  const toolbarRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (toolbarRef.current && !toolbarRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenMenu(null);
+      }
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [openMenu]);
+
   return (
-    <header className="toolbar">
+    <header className="toolbar" ref={toolbarRef}>
       <div className="toolbar-group">
         <button className="btn" onClick={onNew} title="New test document">
           New
@@ -57,9 +87,78 @@ export function Toolbar({
         <button className="btn" onClick={onSaveAs} title="Save As .tst file">
           Save As
         </button>
-        <button className="btn" onClick={onOpenImport} title="Import questions from .txt">
-          Import .txt
-        </button>
+
+        <div className="toolbar-dropdown">
+          <button
+            className={`btn${openMenu === 'import' ? ' btn-open' : ''}`}
+            onClick={() => setOpenMenu((prev) => (prev === 'import' ? null : 'import'))}
+            aria-expanded={openMenu === 'import'}
+            aria-haspopup="menu"
+            title="Import questions from .txt or .tst"
+          >
+            Import &#9662;
+          </button>
+          {openMenu === 'import' && (
+            <div className="toolbar-menu" role="menu">
+              <button
+                className="toolbar-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenu(null);
+                  onOpenImportTxt();
+                }}
+              >
+                Import from .txt...
+              </button>
+              <button
+                className="toolbar-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenu(null);
+                  onOpenImportTst();
+                }}
+              >
+                Import from .tst...
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="toolbar-dropdown">
+          <button
+            className={`btn${openMenu === 'export' ? ' btn-open' : ''}`}
+            onClick={() => setOpenMenu((prev) => (prev === 'export' ? null : 'export'))}
+            aria-expanded={openMenu === 'export'}
+            aria-haspopup="menu"
+            title="Export to .txt or Print/PDF"
+          >
+            Export &#9662;
+          </button>
+          {openMenu === 'export' && (
+            <div className="toolbar-menu" role="menu">
+              <button
+                className="toolbar-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenu(null);
+                  onOpenExportTxt();
+                }}
+              >
+                Export to .txt...
+              </button>
+              <button
+                className="toolbar-menu-item"
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenu(null);
+                  onPrint();
+                }}
+              >
+                Print / Save PDF (Ctrl+P)
+              </button>
+            </div>
+          )}
+        </div>
 
         <span className="toolbar-sep" />
 
@@ -89,9 +188,6 @@ export function Toolbar({
         <button className="btn" onClick={onOpenDuplicates} title="Check for duplicate stems">
           Duplicates
         </button>
-        <button className="btn" onClick={onPrint} title="Print or Save PDF (Ctrl+P)">
-          Print/PDF
-        </button>
       </div>
 
       <nav className="view-tabs" aria-label="Views">
@@ -99,7 +195,10 @@ export function Toolbar({
           <button
             key={tab.id}
             className={`view-tab${viewMode === tab.id ? ' active' : ''}`}
-            onClick={() => onChangeView(tab.id)}
+            onClick={() => {
+              setOpenMenu(null);
+              onChangeView(tab.id);
+            }}
           >
             {tab.label}
           </button>

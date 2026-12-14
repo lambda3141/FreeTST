@@ -3,7 +3,9 @@ import { AnswerSheetView } from './components/AnswerSheetView';
 import { DesignView } from './components/DesignView';
 import { DocumentView } from './components/DocumentView';
 import { DuplicatesModal } from './components/DuplicatesModal';
+import { ExportTxtModal } from './components/ExportTxtModal';
 import { FindReplaceModal } from './components/FindReplaceModal';
+import { ImportTstModal } from './components/ImportTstModal';
 import { ImportTxtModal } from './components/ImportTxtModal';
 import { RandomizeModal } from './components/RandomizeModal';
 import { SolutionView } from './components/SolutionView';
@@ -22,7 +24,14 @@ import type {
   ViewMode,
 } from './core/types';
 
-type ActiveModal = 'import' | 'findReplace' | 'randomize' | 'duplicates' | null;
+type ActiveModal =
+  | 'importTxt'
+  | 'importTst'
+  | 'exportTxt'
+  | 'findReplace'
+  | 'randomize'
+  | 'duplicates'
+  | null;
 
 function makeId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -104,8 +113,16 @@ export default function App() {
   const [viewMode, setViewMode] = useState<ViewMode>('design');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showAnswerKey, setShowAnswerKey] = useState<boolean>(false);
+  const [isDocFullscreen, setIsDocFullscreen] = useState<boolean>(false);
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [statusMessage, setStatusMessage] = useState<string>('');
+
+  const handleChangeView = useCallback((mode: ViewMode) => {
+    setViewMode(mode);
+    if (mode !== 'document') {
+      setIsDocFullscreen(false);
+    }
+  }, []);
 
   const mutateDoc = useCallback((updater: (prev: TestDocument) => TestDocument) => {
     setDoc((prev) => updater(prev));
@@ -156,9 +173,9 @@ export default function App() {
     setFileName('Untitled.tst');
     setIsDirty(false);
     setSelectedId(null);
-    setViewMode('design');
+    handleChangeView('design');
     setStatusMessage('Created new test document');
-  }, [isDirty]);
+  }, [isDirty, handleChangeView]);
 
   const handleOpen = useCallback(async () => {
     const opened = await fileAdapter.openTstFile();
@@ -210,6 +227,16 @@ export default function App() {
   // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isDocFullscreen && activeModal === null) {
+        e.preventDefault();
+        setIsDocFullscreen(false);
+        return;
+      }
+      if (e.key === 'F11' && viewMode === 'document' && activeModal === null) {
+        e.preventDefault();
+        setIsDocFullscreen((prev) => !prev);
+        return;
+      }
       if (!(e.ctrlKey || e.metaKey)) return;
       const key = e.key.toLowerCase();
       if (key === 'o') {
@@ -228,7 +255,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleOpen, handleSave, handlePrint]);
+  }, [handleOpen, handleSave, handlePrint, isDocFullscreen, activeModal, viewMode]);
 
   const handleAddMcq = useCallback(() => {
     const newItem = createNewMcq(doc.items.length);
@@ -292,18 +319,29 @@ export default function App() {
   );
 
   const handleImportItems = useCallback(
-    (imported: QuestionItem[], mode: 'append' | 'replace') => {
-      mutateDoc((prev) => ({
-        ...prev,
-        items: mode === 'replace' ? imported : [...prev.items, ...imported],
-      }));
+    (imported: QuestionItem[], mode: 'append' | 'replace', sourceSummary?: string) => {
+      mutateDoc((prev) => {
+        const baseIndex = mode === 'replace' ? 0 : prev.items.length;
+        const reindexed = imported.map((item, idx) => ({
+          ...item,
+          originalIndex: baseIndex + idx,
+        }));
+        return {
+          ...prev,
+          items: mode === 'replace' ? reindexed : [...prev.items, ...reindexed],
+        };
+      });
       if (imported.length > 0) {
         setSelectedId(imported[0].id);
       }
-      setViewMode('design');
-      setStatusMessage(`Imported ${imported.length} question(s)`);
+      handleChangeView('design');
+      setStatusMessage(
+        sourceSummary
+          ? `Imported ${imported.length} question(s) ${sourceSummary}`
+          : `Imported ${imported.length} question(s)`
+      );
     },
-    [mutateDoc]
+    [mutateDoc, handleChangeView]
   );
 
   const handleRandomize = useCallback(
@@ -343,10 +381,13 @@ export default function App() {
     [mutateDoc]
   );
 
-  const handleJumpToItem = useCallback((id: string) => {
-    setSelectedId(id);
-    setViewMode('design');
-  }, []);
+  const handleJumpToItem = useCallback(
+    (id: string) => {
+      setSelectedId(id);
+      handleChangeView('design');
+    },
+    [handleChangeView]
+  );
 
   const stats = useMemo(() => {
     const active = doc.items.filter((it) => it.isActive);
@@ -358,25 +399,31 @@ export default function App() {
     };
   }, [doc.items]);
 
+  const hideAppChrome = viewMode === 'document' && isDocFullscreen;
+
   return (
     <div className="app-shell">
-      <Toolbar
-        viewMode={viewMode}
-        onChangeView={setViewMode}
-        onNew={handleNew}
-        onOpen={() => void handleOpen()}
-        onSave={() => void handleSave()}
-        onSaveAs={() => void handleSaveAs()}
-        onOpenImport={() => setActiveModal('import')}
-        onAddMcq={handleAddMcq}
-        onAddSaq={handleAddSaq}
-        onDeleteSelected={handleDeleteSelected}
-        canDelete={selectedId !== null}
-        onOpenRandomize={() => setActiveModal('randomize')}
-        onOpenFindReplace={() => setActiveModal('findReplace')}
-        onOpenDuplicates={() => setActiveModal('duplicates')}
-        onPrint={handlePrint}
-      />
+      {!hideAppChrome && (
+        <Toolbar
+          viewMode={viewMode}
+          onChangeView={handleChangeView}
+          onNew={handleNew}
+          onOpen={() => void handleOpen()}
+          onSave={() => void handleSave()}
+          onSaveAs={() => void handleSaveAs()}
+          onOpenImportTxt={() => setActiveModal('importTxt')}
+          onOpenImportTst={() => setActiveModal('importTst')}
+          onOpenExportTxt={() => setActiveModal('exportTxt')}
+          onAddMcq={handleAddMcq}
+          onAddSaq={handleAddSaq}
+          onDeleteSelected={handleDeleteSelected}
+          canDelete={selectedId !== null}
+          onOpenRandomize={() => setActiveModal('randomize')}
+          onOpenFindReplace={() => setActiveModal('findReplace')}
+          onOpenDuplicates={() => setActiveModal('duplicates')}
+          onPrint={handlePrint}
+        />
+      )}
 
       <main className="main-area">
         {viewMode === 'design' && (
@@ -395,8 +442,11 @@ export default function App() {
         {viewMode === 'document' && (
           <DocumentView
             doc={doc}
+            fileName={fileName}
             showAnswerKey={showAnswerKey}
             onToggleAnswerKey={setShowAnswerKey}
+            isFullscreen={isDocFullscreen}
+            onToggleFullscreen={setIsDocFullscreen}
             onUpdateDocOptions={(updater) =>
               mutateDoc((prev) => ({
                 ...prev,
@@ -439,20 +489,40 @@ export default function App() {
         )}
       </main>
 
-      <StatusBar
-        fileName={fileName}
-        isDirty={isDirty}
-        version={doc.testOptions.currentTestVersion}
-        totalItems={stats.totalItems}
-        activeItems={stats.activeItems}
-        totalMarks={stats.totalMarks}
-        statusMessage={statusMessage}
-      />
+      {!hideAppChrome && (
+        <StatusBar
+          fileName={fileName}
+          isDirty={isDirty}
+          version={doc.testOptions.currentTestVersion}
+          totalItems={stats.totalItems}
+          activeItems={stats.activeItems}
+          totalMarks={stats.totalMarks}
+          statusMessage={statusMessage}
+        />
+      )}
 
-      {activeModal === 'import' && (
+      {activeModal === 'importTxt' && (
         <ImportTxtModal
           onClose={() => setActiveModal(null)}
+          onImport={(imported, mode) => handleImportItems(imported, mode, 'from .txt')}
+        />
+      )}
+
+      {activeModal === 'importTst' && (
+        <ImportTstModal
+          existingItems={doc.items}
+          onClose={() => setActiveModal(null)}
           onImport={handleImportItems}
+        />
+      )}
+
+      {activeModal === 'exportTxt' && (
+        <ExportTxtModal
+          items={doc.items}
+          fileName={fileName}
+          defaultMcLettering={doc.documentOptions.mcLettering}
+          onClose={() => setActiveModal(null)}
+          onExported={setStatusMessage}
         />
       )}
 

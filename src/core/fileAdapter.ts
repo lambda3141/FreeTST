@@ -7,9 +7,11 @@ export interface OpenedFile {
 export interface FileAdapter {
   isNative(): boolean;
   openTstFile(): Promise<OpenedFile | null>;
+  openTstFiles(): Promise<OpenedFile[]>;
   openTxtFile(): Promise<OpenedFile | null>;
   saveTstFile(content: string, existingPath?: string | null): Promise<string | null>;
   saveTstFileAs(content: string, suggestedName?: string): Promise<string | null>;
+  saveTxtFileAs(content: string, suggestedName?: string): Promise<string | null>;
   readFileAtPath(path: string): Promise<OpenedFile | null>;
   getCliOpenFilePath(): Promise<string | null>;
 }
@@ -42,8 +44,38 @@ async function openFileBrowserFallback(accept: string): Promise<OpenedFile | nul
   });
 }
 
-function downloadFileBrowserFallback(content: string, filename: string): string {
-  const blob = new Blob([content], { type: 'application/xml;charset=utf-8' });
+async function openFilesBrowserFallback(accept: string): Promise<OpenedFile[]> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    input.multiple = true;
+    input.onchange = async () => {
+      const files = Array.from(input.files ?? []);
+      if (files.length === 0) {
+        resolve([]);
+        return;
+      }
+      const results = await Promise.all(
+        files.map(async (file) => ({
+          path: null,
+          name: file.name,
+          content: await file.text(),
+        }))
+      );
+      resolve(results);
+    };
+    input.oncancel = () => resolve([]);
+    input.click();
+  });
+}
+
+function downloadFileBrowserFallback(
+  content: string,
+  filename: string,
+  mimeType = 'application/xml;charset=utf-8'
+): string {
+  const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -71,6 +103,26 @@ export const fileAdapter: FileAdapter = {
     if (!selected || Array.isArray(selected)) return null;
     const content = await readTextFile(selected);
     return { path: selected, name: basename(selected), content };
+  },
+
+  async openTstFiles(): Promise<OpenedFile[]> {
+    if (!isTauriRuntime()) {
+      return openFilesBrowserFallback('.tst,.xml');
+    }
+    const { open } = await import('@tauri-apps/plugin-dialog');
+    const { readTextFile } = await import('@tauri-apps/plugin-fs');
+    const selected = await open({
+      multiple: true,
+      filters: [{ name: 'Schoolhouse Test', extensions: ['tst'] }],
+    });
+    if (!selected) return [];
+    const paths = Array.isArray(selected) ? selected : [selected];
+    const results: OpenedFile[] = [];
+    for (const filePath of paths) {
+      const content = await readTextFile(filePath);
+      results.push({ path: filePath, name: basename(filePath), content });
+    }
+    return results;
   },
 
   async openTxtFile(): Promise<OpenedFile | null> {
@@ -112,6 +164,22 @@ export const fileAdapter: FileAdapter = {
     });
     if (!target) return null;
     const finalPath = target.toLowerCase().endsWith('.tst') ? target : `${target}.tst`;
+    await writeTextFile(finalPath, content);
+    return finalPath;
+  },
+
+  async saveTxtFileAs(content: string, suggestedName = 'Untitled.txt'): Promise<string | null> {
+    if (!isTauriRuntime()) {
+      return downloadFileBrowserFallback(content, suggestedName, 'text/plain;charset=utf-8');
+    }
+    const { save } = await import('@tauri-apps/plugin-dialog');
+    const { writeTextFile } = await import('@tauri-apps/plugin-fs');
+    const target = await save({
+      defaultPath: suggestedName,
+      filters: [{ name: 'Plain Text Files', extensions: ['txt'] }],
+    });
+    if (!target) return null;
+    const finalPath = target.toLowerCase().endsWith('.txt') ? target : `${target}.txt`;
     await writeTextFile(finalPath, content);
     return finalPath;
   },

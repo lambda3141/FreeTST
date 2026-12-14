@@ -119,7 +119,7 @@ export function DesignView({
               {items.length === 0 ? (
                 <tr>
                   <td colSpan={5} style={{ textAlign: 'center', color: '#555', padding: 12 }}>
-                    No questions yet. Use + MCQ, + SAQ, Open, or Import .txt.
+                    No questions yet. Use + MCQ, + SAQ, Open, or Import.
                   </td>
                 </tr>
               ) : (

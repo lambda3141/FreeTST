@@ -2,6 +2,16 @@
 
 All notable changes to FreeTST are documented in this file.
 
+## [0.2.0] - 2026-12-14
+
+### Added
+- Import questions from one or more `.tst` files (`Import > Import from .tst...`) with MCQ/SAQ/active filtering, per-question selection, duplicate detection against the open test, and append/replace modes.
+- Export questions to plain-text `.txt` (`Export > Export to .txt...`) compatible with FreeTST's `.txt` importer, with scope, answers, numbering, notes, MCQ label controls, live preview, and clipboard copy.
+- Full-Screen Document View (`Full Screen View` button or `F11`, `Esc` to exit) inside the current window with Auto Fit or 1–4 column layout, font zoom (`Ctrl+=` / `Ctrl+-` / `Ctrl+0`), Answer Key toggle, and optional Compact mode for checking papers.
+
+### Changed
+- Consolidated toolbar import and export actions into single `Import` (`.txt`, `.tst`) and `Export` (`.txt`, Print / Save PDF) dropdown buttons.
+
 ## [0.1.1] - 2026-12-01
 
 ### Fixed

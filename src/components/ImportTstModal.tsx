@@ -9,14 +9,20 @@ import type { QuestionItem } from '../core/types';
 
 export interface ImportTstModalProps {
   existingItems: QuestionItem[];
+  initialFiles?: TstImportFileInput[];
   onClose: () => void;
   onImport: (items: QuestionItem[], mode: 'append' | 'replace', sourceSummary?: string) => void;
 }
 
 type TypeFilter = 'all' | 'MultipleChoice' | 'ShortAnswer';
 
-export function ImportTstModal({ existingItems, onClose, onImport }: ImportTstModalProps) {
-  const [loadedFiles, setLoadedFiles] = useState<TstImportFileInput[]>([]);
+export function ImportTstModal({
+  existingItems,
+  initialFiles,
+  onClose,
+  onImport,
+}: ImportTstModalProps) {
+  const [loadedFiles, setLoadedFiles] = useState<TstImportFileInput[]>(() => initialFiles ?? []);
   const [importMode, setImportMode] = useState<'append' | 'replace'>('append');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [activeOnly, setActiveOnly] = useState<boolean>(false);

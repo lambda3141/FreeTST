@@ -2,6 +2,13 @@
 
 All notable changes to FreeTST are documented in this file.
 
+## [0.3.0] - 2026-12-17
+
+### Added
+- Drag and drop `.tst` or `.txt` files directly onto any FreeTST window with a visual drop overlay and choice modal to import into the current test, open as a new test in a new window, or open directly in a blank window.
+- Multi-window support in Tauri so multiple tests can be opened side by side, each with its own file state, drag-and-drop support, and dynamic window title.
+- Pre-populated `.tst` and `.txt` import modals when importing dropped files or opening a `.txt` file in a new window.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

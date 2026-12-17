@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnswerSheetView } from './components/AnswerSheetView';
 import { DesignView } from './components/DesignView';
 import { DocumentView } from './components/DocumentView';
+import { DropActionModal } from './components/DropActionModal';
 import { DuplicatesModal } from './components/DuplicatesModal';
 import { ExportTxtModal } from './components/ExportTxtModal';
 import { FindReplaceModal } from './components/FindReplaceModal';
@@ -12,9 +13,17 @@ import { SolutionView } from './components/SolutionView';
 import { StatusBar } from './components/StatusBar';
 import { Toolbar } from './components/Toolbar';
 import { fileAdapter } from './core/fileAdapter';
+import {
+  deriveTstFileNameFromTxt,
+  getSupportedDropKind,
+  type ClassifiedDrop,
+  type DroppedFileEntry,
+} from './core/fileDrop';
 import { randomizeTestDocument } from './core/randomizer';
+import type { TstImportFileInput } from './core/tstImporter';
 import { createEmptyTestDocument, parseTstXml } from './core/tstParser';
 import { serializeTstXml } from './core/tstSerializer';
+import { useFileDrop } from './core/useFileDrop';
 import type {
   MultipleChoiceItem,
   QuestionItem,
@@ -25,6 +34,7 @@ import type {
 } from './core/types';
 
 type ActiveModal =
+  | 'dropAction'
   | 'importTxt'
   | 'importTst'
   | 'exportTxt'
@@ -32,6 +42,27 @@ type ActiveModal =
   | 'randomize'
   | 'duplicates'
   | null;
+
+type PendingImportTask =
+  | { kind: 'tst'; key: number; files: TstImportFileInput[] }
+  | {
+      kind: 'txt';
+      key: number;
+      file: { name: string; content: string };
+      suggestFileName?: string;
+    };
+
+async function readDroppedEntryContent(entry: DroppedFileEntry): Promise<string> {
+  if (entry.content !== undefined) return entry.content;
+  if (!entry.path) {
+    throw new Error(`No file path available for ${entry.name}`);
+  }
+  const opened = await fileAdapter.readFileAtPath(entry.path);
+  if (!opened) {
+    throw new Error(`Could not read ${entry.name}`);
+  }
+  return opened.content;
+}
 
 function makeId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -116,6 +147,11 @@ export default function App() {
   const [isDocFullscreen, setIsDocFullscreen] = useState<boolean>(false);
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [statusMessage, setStatusMessage] = useState<string>('');
+  const [pendingDrop, setPendingDrop] = useState<ClassifiedDrop | null>(null);
+  const [currentImportTask, setCurrentImportTask] = useState<PendingImportTask | null>(null);
+  const [pendingImportQueue, setPendingImportQueue] = useState<PendingImportTask[]>([]);
+  const importTaskSeqRef = useRef<number>(1);
+  const importConfirmedRef = useRef<boolean>(false);
 
   const handleChangeView = useCallback((mode: ViewMode) => {
     setViewMode(mode);
@@ -147,21 +183,166 @@ export default function App() {
     []
   );
 
-  // Auto-open CLI file path on mount (Tauri file association)
+  // Auto-open CLI or new-window startup file on mount
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const cliPath = await fileAdapter.getCliOpenFilePath();
       if (!cliPath || cancelled) return;
-      const opened = await fileAdapter.readFileAtPath(cliPath);
-      if (opened && !cancelled) {
-        loadOpenedFile(opened);
+      try {
+        const opened = await fileAdapter.readFileAtPath(cliPath);
+        if (!opened || cancelled) return;
+        if (getSupportedDropKind(opened.name) === 'txt') {
+          const key = importTaskSeqRef.current++;
+          importConfirmedRef.current = false;
+          setCurrentImportTask({
+            kind: 'txt',
+            key,
+            file: { name: opened.name, content: opened.content },
+            suggestFileName: deriveTstFileNameFromTxt(opened.name),
+          });
+          setPendingImportQueue([]);
+          setActiveModal('importTxt');
+          setStatusMessage(`Loaded ${opened.name} for import`);
+        } else {
+          loadOpenedFile(opened);
+        }
+      } catch (err) {
+        if (cancelled) return;
+        const msg = err instanceof Error ? err.message : String(err);
+        setStatusMessage(`Failed to open file: ${msg}`);
       }
     })();
     return () => {
       cancelled = true;
     };
   }, [loadOpenedFile]);
+
+  // Keep OS window title synced with current test name and dirty state
+  useEffect(() => {
+    const title = `FreeTST - ${fileName}${isDirty ? ' *' : ''}`;
+    void fileAdapter.setWindowTitle(title);
+  }, [fileName, isDirty]);
+
+  const handleDropFiles = useCallback((classified: ClassifiedDrop) => {
+    if (classified.supported.length === 0) {
+      setStatusMessage('Only .tst and .txt files can be dropped into FreeTST');
+      return;
+    }
+    setPendingDrop(classified);
+    setActiveModal('dropAction');
+  }, []);
+
+  const dragOverlay = useFileDrop({
+    disabled: activeModal !== null,
+    onDropFiles: handleDropFiles,
+  });
+
+  const handleDropImportIntoCurrent = useCallback(async () => {
+    if (!pendingDrop) return;
+    const drop = pendingDrop;
+    setPendingDrop(null);
+    setActiveModal(null);
+
+    try {
+      const tasks: PendingImportTask[] = [];
+
+      if (drop.tstFiles.length > 0) {
+        const loadedTst: TstImportFileInput[] = [];
+        for (const entry of drop.tstFiles) {
+          const content = await readDroppedEntryContent(entry);
+          loadedTst.push({ name: entry.name, content });
+        }
+        tasks.push({
+          kind: 'tst',
+          key: importTaskSeqRef.current++,
+          files: loadedTst,
+        });
+      }
+
+      for (const entry of drop.txtFiles) {
+        const content = await readDroppedEntryContent(entry);
+        tasks.push({
+          kind: 'txt',
+          key: importTaskSeqRef.current++,
+          file: { name: entry.name, content },
+        });
+      }
+
+      if (tasks.length === 0) return;
+      const [first, ...rest] = tasks;
+      importConfirmedRef.current = false;
+      setCurrentImportTask(first);
+      setPendingImportQueue(rest);
+      setActiveModal(first.kind === 'tst' ? 'importTst' : 'importTxt');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setStatusMessage(`Failed to read dropped file: ${msg}`);
+    }
+  }, [pendingDrop]);
+
+  const handleDropOpenInNewWindow = useCallback(async () => {
+    if (!pendingDrop) return;
+    const drop = pendingDrop;
+    setPendingDrop(null);
+    setActiveModal(null);
+
+    let openedCount = 0;
+    const errors: string[] = [];
+    for (const entry of drop.supported) {
+      if (!entry.path) {
+        errors.push(`${entry.name} (no file path)`);
+        continue;
+      }
+      try {
+        await fileAdapter.openFileInNewWindow(entry.path);
+        openedCount += 1;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        errors.push(`${entry.name}: ${msg}`);
+      }
+    }
+
+    if (errors.length > 0) {
+      setStatusMessage(`Failed to open in new window: ${errors.join('; ')}`);
+    } else if (openedCount === 1) {
+      setStatusMessage(`Opened ${drop.supported[0].name} in a new window`);
+    } else if (openedCount > 1) {
+      setStatusMessage(`Opened ${openedCount} files in new windows`);
+    }
+  }, [pendingDrop]);
+
+  const handleDropOpenInCurrentWindow = useCallback(async () => {
+    if (!pendingDrop || pendingDrop.tstFiles.length !== 1) return;
+    const entry = pendingDrop.tstFiles[0];
+    setPendingDrop(null);
+    setActiveModal(null);
+
+    try {
+      const content = await readDroppedEntryContent(entry);
+      loadOpenedFile({ path: entry.path, name: entry.name, content });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setStatusMessage(`Failed to open file: ${msg}`);
+    }
+  }, [pendingDrop, loadOpenedFile]);
+
+  const handleCloseImportModal = useCallback(() => {
+    const confirmed = importConfirmedRef.current;
+    importConfirmedRef.current = false;
+
+    if (confirmed && pendingImportQueue.length > 0) {
+      const [next, ...rest] = pendingImportQueue;
+      setCurrentImportTask(next);
+      setPendingImportQueue(rest);
+      setActiveModal(next.kind === 'tst' ? 'importTst' : 'importTxt');
+      return;
+    }
+
+    setCurrentImportTask(null);
+    setPendingImportQueue([]);
+    setActiveModal(null);
+  }, [pendingImportQueue]);
 
   const handleNew = useCallback(() => {
     if (isDirty && !window.confirm('Discard unsaved changes and start a new test?')) {
@@ -186,7 +367,9 @@ export default function App() {
   const handleSave = useCallback(async () => {
     try {
       const xml = serializeTstXml(doc);
-      const savedPath = await fileAdapter.saveTstFile(xml, filePath);
+      const savedPath = filePath
+        ? await fileAdapter.saveTstFile(xml, filePath)
+        : await fileAdapter.saveTstFileAs(xml, fileName);
       if (!savedPath) return;
       setFilePath(savedPath);
       const parts = savedPath.split(/[\\/]/);
@@ -197,7 +380,7 @@ export default function App() {
       const msg = err instanceof Error ? err.message : String(err);
       setStatusMessage(`Save failed: ${msg}`);
     }
-  }, [doc, filePath]);
+  }, [doc, filePath, fileName]);
 
   const handleSaveAs = useCallback(async () => {
     try {
@@ -411,8 +594,18 @@ export default function App() {
           onOpen={() => void handleOpen()}
           onSave={() => void handleSave()}
           onSaveAs={() => void handleSaveAs()}
-          onOpenImportTxt={() => setActiveModal('importTxt')}
-          onOpenImportTst={() => setActiveModal('importTst')}
+          onOpenImportTxt={() => {
+            importConfirmedRef.current = false;
+            setCurrentImportTask(null);
+            setPendingImportQueue([]);
+            setActiveModal('importTxt');
+          }}
+          onOpenImportTst={() => {
+            importConfirmedRef.current = false;
+            setCurrentImportTask(null);
+            setPendingImportQueue([]);
+            setActiveModal('importTst');
+          }}
           onOpenExportTxt={() => setActiveModal('exportTxt')}
           onAddMcq={handleAddMcq}
           onAddSaq={handleAddSaq}
@@ -501,18 +694,83 @@ export default function App() {
         />
       )}
 
+      {dragOverlay.active && (
+        <div
+          className={`drop-overlay${dragOverlay.hasSupported ? '' : ' is-invalid'}`}
+          aria-live="polite"
+        >
+          <div className="drop-overlay-box">
+            <div className="drop-overlay-title">
+              {dragOverlay.hasSupported
+                ? 'Drop .tst or .txt file to import or open in a new window'
+                : 'Unsupported file type'}
+            </div>
+            <div className="drop-overlay-sub">
+              {dragOverlay.hasSupported
+                ? dragOverlay.fileNames.length > 0
+                  ? dragOverlay.fileNames.join(', ')
+                  : 'Release to choose how to open or import'
+                : 'Only .tst and .txt files are supported'}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeModal === 'dropAction' && pendingDrop && (
+        <DropActionModal
+          drop={pendingDrop}
+          currentFileName={fileName}
+          canOpenNewWindow={
+            fileAdapter.isNative() && pendingDrop.supported.every((f) => Boolean(f.path))
+          }
+          canOpenInCurrentWindow={
+            filePath === null &&
+            doc.items.length === 0 &&
+            !isDirty &&
+            pendingDrop.supported.length === 1 &&
+            pendingDrop.tstFiles.length === 1
+          }
+          onImportIntoCurrent={() => void handleDropImportIntoCurrent()}
+          onOpenInNewWindow={() => void handleDropOpenInNewWindow()}
+          onOpenInCurrentWindow={() => void handleDropOpenInCurrentWindow()}
+          onClose={() => {
+            setPendingDrop(null);
+            setActiveModal(null);
+          }}
+        />
+      )}
+
       {activeModal === 'importTxt' && (
         <ImportTxtModal
-          onClose={() => setActiveModal(null)}
-          onImport={(imported, mode) => handleImportItems(imported, mode, 'from .txt')}
+          key={currentImportTask?.kind === 'txt' ? currentImportTask.key : 'manual-txt'}
+          initialFile={currentImportTask?.kind === 'txt' ? currentImportTask.file : undefined}
+          onClose={handleCloseImportModal}
+          onImport={(imported, mode, sourceName) => {
+            importConfirmedRef.current = true;
+            if (
+              currentImportTask?.kind === 'txt' &&
+              currentImportTask.suggestFileName &&
+              filePath === null &&
+              doc.items.length === 0
+            ) {
+              setFileName(currentImportTask.suggestFileName);
+            }
+            const label = sourceName ? `from ${sourceName}` : 'from .txt';
+            handleImportItems(imported, mode, label);
+          }}
         />
       )}
 
       {activeModal === 'importTst' && (
         <ImportTstModal
+          key={currentImportTask?.kind === 'tst' ? currentImportTask.key : 'manual-tst'}
           existingItems={doc.items}
-          onClose={() => setActiveModal(null)}
-          onImport={handleImportItems}
+          initialFiles={currentImportTask?.kind === 'tst' ? currentImportTask.files : undefined}
+          onClose={handleCloseImportModal}
+          onImport={(imported, mode, sourceSummary) => {
+            importConfirmedRef.current = true;
+            handleImportItems(imported, mode, sourceSummary);
+          }}
         />
       )}
 

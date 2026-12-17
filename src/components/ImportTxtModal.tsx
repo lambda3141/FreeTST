@@ -4,16 +4,17 @@ import { importTxtQuestions } from '../core/txtImporter';
 import type { QuestionItem, TxtImportFormat } from '../core/types';
 
 export interface ImportTxtModalProps {
+  initialFile?: { name: string; content: string };
   onClose: () => void;
-  onImport: (items: QuestionItem[], mode: 'append' | 'replace') => void;
+  onImport: (items: QuestionItem[], mode: 'append' | 'replace', sourceName?: string) => void;
 }
 
-export function ImportTxtModal({ onClose, onImport }: ImportTxtModalProps) {
-  const [rawText, setRawText] = useState('');
+export function ImportTxtModal({ initialFile, onClose, onImport }: ImportTxtModalProps) {
+  const [rawText, setRawText] = useState(() => initialFile?.content ?? '');
   const [format, setFormat] = useState<TxtImportFormat>('auto');
   const [defaultMarks, setDefaultMarks] = useState<number>(1);
   const [importMode, setImportMode] = useState<'append' | 'replace'>('append');
-  const [sourceName, setSourceName] = useState<string>('');
+  const [sourceName, setSourceName] = useState<string>(() => initialFile?.name ?? '');
 
   const preview = useMemo(() => {
     if (!rawText.trim()) return null;
@@ -30,7 +31,7 @@ export function ImportTxtModal({ onClose, onImport }: ImportTxtModalProps) {
 
   const handleConfirm = () => {
     if (!preview || preview.items.length === 0) return;
-    onImport(preview.items, importMode);
+    onImport(preview.items, importMode, sourceName || undefined);
     onClose();
   };
 

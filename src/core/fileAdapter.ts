@@ -14,6 +14,8 @@ export interface FileAdapter {
   saveTxtFileAs(content: string, suggestedName?: string): Promise<string | null>;
   readFileAtPath(path: string): Promise<OpenedFile | null>;
   getCliOpenFilePath(): Promise<string | null>;
+  openFileInNewWindow(path: string): Promise<string | null>;
+  setWindowTitle(title: string): Promise<void>;
 }
 
 function isTauriRuntime(): boolean {
@@ -199,6 +201,29 @@ export const fileAdapter: FileAdapter = {
       return result || null;
     } catch {
       return null;
+    }
+  },
+
+  async openFileInNewWindow(path: string): Promise<string | null> {
+    if (!isTauriRuntime()) {
+      throw new Error('Opening a new window requires the FreeTST desktop app.');
+    }
+    const { invoke } = await import('@tauri-apps/api/core');
+    return invoke<string>('open_file_in_new_window', { filePath: path });
+  },
+
+  async setWindowTitle(title: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      if (typeof document !== 'undefined') {
+        document.title = title;
+      }
+      return;
+    }
+    try {
+      const { getCurrentWindow } = await import('@tauri-apps/api/window');
+      await getCurrentWindow().setTitle(title);
+    } catch {
+      // Ignore if title cannot be updated
     }
   },
 };

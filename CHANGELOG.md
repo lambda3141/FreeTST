@@ -2,6 +2,26 @@
 
 All notable changes to FreeTST are documented in this file.
 
+## [0.4.0] - 2026-12-27
+
+### Added
+- SBA item-quality linter (`Quality` button and inline Design View row/editor badges) flagging structural errors (empty stems/choices, missing or multiple correct keys, duplicate choices, missing SAQ answers) and medical-exam warnings (0 marks, longest-option cues, absolute wording, unemphasized negative stems, All/None of the above, and unordered or unlocked numeric choices) with one-click individual and batch quick fixes.
+- Word (`.docx`), Moodle GIFT (`.gift`), IMS QTI 2.1 (`.xml`), and OMR / ZipGrade CSV (`.csv`) exporters via `Export > Export to Word / LMS / OMR...`, including Student Paper, Answer Key, Solution, and Compact Key Grid `.docx` modes.
+- Multi-version Paper A / B / C batch generator in `Randomize` with master-ordered version cross-reference CSV export, balanced choice shuffling, automatic locking of special/numeric choices, and live MCQ answer-key distribution and consecutive-streak stats (also surfaced in the status bar).
+- Undo/Redo history (`Ctrl+Z` / `Ctrl+Y` / `Ctrl+Shift+Z`) with typing coalescing, debounced crash-recovery drafts with restore banner, unsaved-change confirmation guards on Open and window close, Recent Files menu, New Blank Window (`Ctrl+Shift+N`), and keyboard shortcuts (`Ctrl+N`, `Ctrl+Shift+S`, `Ctrl+D`, `Ctrl+1`–`4`).
+- Dynamic Page Setup controls in Document View (A4, Letter, Legal, Portrait/Landscape, margins) with per-page CSS `@page` running headers, footers, and real page numbers, plus exposed controls for Font Family, Column Divider Line, Global MCQ Columns, MCQ Lettering, Key Color, and Header/Footer Start Page.
+- 4-column Compact Key Grid toggle in Answer Sheet View for fitting an 80-MCQ key onto a single page.
+- Design View search and filtering (text, type, active status, issues, category), multi-select batch actions (Activate, Deactivate, Delete, scoped Marks for All/Selected/MCQs/SAQs), Insert +MCQ/+SAQ below, Duplicate, drag-to-reorder rows, choice reordering, auto-scroll, resizable split pane, and Category / Level / Group metadata fields.
+- Near-duplicate stem detection with configurable similarity threshold and Jump / Deactivate / Delete actions in the Duplicates modal.
+- Mixed MCQ + SAQ `.txt` import and lossless `Notes:` round-tripping in `.txt` import/export.
+
+### Fixed
+- Font family and size edits in Document View and Solution View now persist to `<DefaultFonts>`, `EditQuestionNumberingFont`, and item/choice RTF when saving existing `.tst` files.
+- Preserved custom `TitleGroup` field labels and unsupported `<TestData>` elements (such as section titles or text blocks) when saving `.tst` files, and fixed `$` replacement corruption in XML property serialization.
+- Printing from Full Screen Document View now restores the configured paper layout instead of printing the scaled multi-column screen layout.
+- Brought Answer Sheet View and Solution View into parity with Document View marks format/alignment, MCQ lettering, key color, and headers/footers, and rendered ruled SAQ lines when hiding SAQ answers in Solution View.
+- Fixed Find/Replace All occurrence counts and prevented no-op dirty/undo states when zero matches are replaced.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added

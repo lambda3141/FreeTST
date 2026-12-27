@@ -130,13 +130,19 @@ function parseTitleGroup(
   defaults: TitleGroupConfig
 ): TitleGroupConfig {
   const props = extractProperties(node);
+  const f1 = props.Field1?.value;
+  const f2 = props.Field2?.value;
+  const f3 = props.Field3?.value;
   return {
     visible: parseBool(props.Visible?.value, defaults.visible),
     title: props.TitleText?.value ?? defaults.title,
     instructions: props.InstructionsText?.value ?? defaults.instructions,
-    showNameLine: props.Field1 !== undefined ? props.Field1.value.trim().length > 0 : defaults.showNameLine,
-    showClassLine: props.Field2 !== undefined ? props.Field2.value.trim().length > 0 : defaults.showClassLine,
-    showDateLine: props.Field3 !== undefined ? props.Field3.value.trim().length > 0 : defaults.showDateLine,
+    showNameLine: f1 !== undefined ? f1.trim().length > 0 : defaults.showNameLine,
+    showClassLine: f2 !== undefined ? f2.trim().length > 0 : defaults.showClassLine,
+    showDateLine: f3 !== undefined ? f3.trim().length > 0 : defaults.showDateLine,
+    field1Label: f1 !== undefined && f1.trim().length > 0 ? f1 : undefined,
+    field2Label: f2 !== undefined && f2.trim().length > 0 ? f2 : undefined,
+    field3Label: f3 !== undefined && f3.trim().length > 0 ? f3 : undefined,
   };
 }
 
@@ -338,9 +344,142 @@ function parseChoiceItemsOrdered(itemChildren: OrderedNode[], itemId: string): C
   return choices;
 }
 
-function parseTestDataOrdered(xml: string): QuestionItem[] {
+interface RawXmlElement {
+  tagName: string;
+  rawXml: string;
+}
+
+function skipXmlQuotedString(xml: string, pos: number): number {
+  const quote = xml[pos];
+  pos++;
+  while (pos < xml.length && xml[pos] !== quote) {
+    pos++;
+  }
+  return pos < xml.length ? pos + 1 : pos;
+}
+
+function findTagEnd(xml: string, start: number): number {
+  let pos = start;
+  while (pos < xml.length) {
+    const ch = xml[pos];
+    if (ch === '"' || ch === "'") {
+      pos = skipXmlQuotedString(xml, pos);
+    } else if (ch === '>') {
+      return pos + 1;
+    } else {
+      pos++;
+    }
+  }
+  return xml.length;
+}
+
+function extractDirectXmlElements(innerXml: string): RawXmlElement[] {
+  const elements: RawXmlElement[] = [];
+  let pos = 0;
+  const len = innerXml.length;
+
+  while (pos < len) {
+    const lt = innerXml.indexOf('<', pos);
+    if (lt === -1) break;
+    pos = lt;
+
+    if (innerXml.startsWith('<!--', pos)) {
+      const end = innerXml.indexOf('-->', pos + 4);
+      pos = end === -1 ? len : end + 3;
+      continue;
+    }
+
+    if (innerXml.startsWith('<?', pos)) {
+      const end = innerXml.indexOf('?>', pos + 2);
+      pos = end === -1 ? len : end + 2;
+      continue;
+    }
+
+    if (innerXml.startsWith('<![CDATA[', pos)) {
+      const end = innerXml.indexOf(']]>', pos + 9);
+      pos = end === -1 ? len : end + 3;
+      continue;
+    }
+
+    if (innerXml[pos + 1] === '/') {
+      const end = innerXml.indexOf('>', pos + 2);
+      pos = end === -1 ? len : end + 1;
+      continue;
+    }
+
+    const tagMatch = innerXml.slice(pos + 1).match(/^([A-Za-z_][\w:.-]*)/);
+    if (!tagMatch) {
+      pos++;
+      continue;
+    }
+
+    const tagName = tagMatch[1];
+    const start = pos;
+    const openEnd = findTagEnd(innerXml, pos + 1 + tagName.length);
+
+    if (openEnd >= 2 && innerXml[openEnd - 2] === '/') {
+      elements.push({
+        tagName,
+        rawXml: innerXml.slice(start, openEnd),
+      });
+      pos = openEnd;
+      continue;
+    }
+
+    let depth = 1;
+    let cur = openEnd;
+    while (cur < len && depth > 0) {
+      const nextLt = innerXml.indexOf('<', cur);
+      if (nextLt === -1) {
+        cur = len;
+        break;
+      }
+      cur = nextLt;
+
+      if (innerXml.startsWith('<!--', cur)) {
+        const end = innerXml.indexOf('-->', cur + 4);
+        cur = end === -1 ? len : end + 3;
+      } else if (innerXml.startsWith('<![CDATA[', cur)) {
+        const end = innerXml.indexOf(']]>', cur + 9);
+        cur = end === -1 ? len : end + 3;
+      } else if (innerXml.startsWith('<?', cur)) {
+        const end = innerXml.indexOf('?>', cur + 2);
+        cur = end === -1 ? len : end + 2;
+      } else if (innerXml[cur + 1] === '/') {
+        const end = findTagEnd(innerXml, cur + 2);
+        depth--;
+        cur = end;
+      } else {
+        const innerTagMatch = innerXml.slice(cur + 1).match(/^([A-Za-z_][\w:.-]*)/);
+        if (!innerTagMatch) {
+          cur++;
+        } else {
+          const end = findTagEnd(innerXml, cur + 1 + innerTagMatch[1].length);
+          const isSelfClosing = end >= 2 && innerXml[end - 2] === '/';
+          if (!isSelfClosing) {
+            depth++;
+          }
+          cur = end;
+        }
+      }
+    }
+
+    elements.push({
+      tagName,
+      rawXml: innerXml.slice(start, cur),
+    });
+    pos = cur;
+  }
+
+  return elements;
+}
+
+function parseTestDataOrdered(xml: string): {
+  items: QuestionItem[];
+  preservedUnknownNodes: Array<{ index: number; tagName: string; rawXml: string }>;
+} {
   const match = xml.match(/<TestData\b[^>]*>([\s\S]*?)<\/TestData>/);
-  if (!match) return [];
+  if (!match) return { items: [], preservedUnknownNodes: [] };
 
   const orderedParser = new XMLParser({
     preserveOrder: true,
@@ -351,14 +490,15 @@ function parseTestDataOrdered(xml: string): QuestionItem[] {
     trimValues: false,
   });
 
-  const parsed = orderedParser.parse(match[0]) as OrderedNode[];
-  const testDataNode = parsed.find((n) => 'TestData' in n);
-  if (!testDataNode || !Array.isArray(testDataNode.TestData)) return [];
-
+  const rawElements = extractDirectXmlElements(match[1]);
   const items: QuestionItem[] = [];
+  const preservedUnknownNodes: Array<{ index: number; tagName: string; rawXml: string }> = [];
 
-  for (const child of testDataNode.TestData) {
-    if ('ShortAnswer' in child && Array.isArray(child.ShortAnswer)) {
+  for (const el of rawElements) {
+    if (el.tagName === 'ShortAnswer') {
+      const parsed = orderedParser.parse(el.rawXml) as OrderedNode[];
+      const child = parsed.find((n) => 'ShortAnswer' in n);
+      if (!child || !Array.isArray(child.ShortAnswer)) continue;
       const props = extractOrderedProperties(child.ShortAnswer);
       const id = props.ItemGuid?.value || `sa-${items.length + 1}`;
       const sa: ShortAnswerItem = {
@@ -382,7 +522,10 @@ function parseTestDataOrdered(xml: string): QuestionItem[] {
         rawProperties: props,
       };
       items.push(sa);
-    } else if ('MultipleChoice' in child && Array.isArray(child.MultipleChoice)) {
+    } else if (el.tagName === 'MultipleChoice') {
+      const parsed = orderedParser.parse(el.rawXml) as OrderedNode[];
+      const child = parsed.find((n) => 'MultipleChoice' in n);
+      if (!child || !Array.isArray(child.MultipleChoice)) continue;
       const props = extractOrderedProperties(child.MultipleChoice);
       const id = props.ItemGuid?.value || `mc-${items.length + 1}`;
       const choices = parseChoiceItemsOrdered(child.MultipleChoice, id);
@@ -407,10 +550,16 @@ function parseTestDataOrdered(xml: string): QuestionItem[] {
         rawProperties: props,
       };
       items.push(mc);
+    } else {
+      preservedUnknownNodes.push({
+        index: items.length,
+        tagName: el.tagName,
+        rawXml: el.rawXml,
+      });
     }
   }
 
-  return items;
+  return { items, preservedUnknownNodes };
 }
 
 /**
@@ -564,8 +713,8 @@ export function parseTstXml(xml: string): TestDocument {
     notesLeader: solOptsProps.NotesLeader?.value ?? defaults.solutionOptions.notesLeader,
   };
 
-  // <TestData> (order-preserving)
-  const items = parseTestDataOrdered(cleanXml);
+  // <TestData> (order-preserving, capturing any unsupported elements)
+  const { items, preservedUnknownNodes } = parseTestDataOrdered(cleanXml);
 
   return {
     info,
@@ -575,5 +724,6 @@ export function parseTstXml(xml: string): TestDocument {
     solutionOptions,
     items,
     rawXmlSource: xml,
+    ...(preservedUnknownNodes.length > 0 ? { preservedUnknownNodes } : {}),
   };
 }

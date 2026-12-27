@@ -1,5 +1,28 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { DocumentOptions, QuestionItem, TestDocument } from '../core/types';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
+import {
+  buildDynamicPagePrintCss,
+  choiceLabel,
+  detectPaperPresetKey,
+  FONT_FAMILY_OPTIONS,
+  formatMarks,
+  getEffectiveMcColumns,
+  getPaperDimensionsIn,
+  getSaqLineCount,
+  getTitleFieldLabels,
+  PAPER_PRESETS,
+  resolveTokens,
+  type PaperPresetKey,
+} from '../core/printLayout';
+import type { DocumentOptions, PageSettings, TestDocument } from '../core/types';
+import '../styles/print-views.css';
 
 export interface DocumentViewProps {
   doc: TestDocument;
@@ -12,40 +35,7 @@ export interface DocumentViewProps {
 }
 
 type FullscreenLayoutMode = 'auto' | '1' | '2' | '3' | '4';
-
-function formatMarks(marks: number, format: DocumentOptions['marksFormat']): string {
-  if (format === 'Brackets') return `[${marks}]`;
-  if (format === 'Parentheses') return `(${marks})`;
-  return `___/${marks}`;
-}
-
-function resolveTokens(text: string, doc: TestDocument): string {
-  if (!text) return '';
-  const today = new Date().toLocaleDateString('en-US', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
-  return text
-    .replace(/<D>/gi, today)
-    .replace(/<V>/gi, String(doc.testOptions.currentTestVersion))
-    .replace(/<SN>/gi, doc.testOptions.serialNumber || '')
-    .replace(/<P>|\[Page\]/gi, '1');
-}
-
-function choiceLabel(idx: number, lettering: DocumentOptions['mcLettering']): string {
-  if (lettering === 'LowerAlpha') return `${String.fromCharCode(97 + idx)}.`;
-  if (lettering === 'Numeric') return `${idx + 1}.`;
-  return `${String.fromCharCode(65 + idx)}.`;
-}
-
-function getSaqLineCount(item: Extract<QuestionItem, { type: 'ShortAnswer' }>): number {
-  const base = item.autoLines
-    ? Math.max(2, item.answer.split(/\r?\n/).filter((l) => l.trim().length > 0).length + 1)
-    : 2;
-  return base + Math.max(0, item.extraLines);
-}
+type MarginSide = 'marginTop' | 'marginBottom' | 'marginLeft' | 'marginRight';
 
 function getMaxColumnsForWidth(widthPx: number): number {
   if (widthPx >= 1450) return 4;
@@ -79,6 +69,16 @@ export function DocumentView({
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const sheetRef = useRef<HTMLElement | null>(null);
   const questionsRef = useRef<HTMLDivElement | null>(null);
+
+  const paperDims = useMemo(() => getPaperDimensionsIn(opts.pageSettings), [opts.pageSettings]);
+  const dynamicPrintCss = useMemo(
+    () => buildDynamicPagePrintCss(opts.pageSettings, opts.header, opts.footer, doc),
+    [opts.pageSettings, opts.header, opts.footer, doc]
+  );
+  const fieldLabels = useMemo(
+    () => getTitleFieldLabels(opts.titleGroup, doc),
+    [opts.titleGroup, doc]
+  );
 
   // Sync manual font size baseline when entering fullscreen
   useEffect(() => {
@@ -204,15 +204,77 @@ export function DocumentView({
   }, [isFullscreen, adjustManualFont]);
 
   const hideChromeInCompact = isFullscreen && compactMode;
-  const showHeader = opts.header.visible && !hideChromeInCompact;
-  const showFooter = opts.footer.visible && !hideChromeInCompact;
-  const showTitleGroup = opts.titleGroup.visible && !hideChromeInCompact;
-  const showAnswerLines = opts.answerLinesVisible && !(hideChromeInCompact && showAnswerKey);
-
   const displayTitle = opts.titleGroup.title?.trim() || fileName.replace(/\.tst$/i, '');
+
+  const currentPaperPreset = detectPaperPresetKey(opts.pageSettings);
+  const fontOptions = useMemo(() => {
+    const base: string[] = [...FONT_FAMILY_OPTIONS];
+    const current = opts.fontFamily?.trim();
+    if (current && !base.some((f) => f.toLowerCase() === current.toLowerCase())) {
+      base.unshift(current);
+    }
+    return base;
+  }, [opts.fontFamily]);
+
+  const updatePageSettings = useCallback(
+    (updater: (ps: PageSettings) => PageSettings) => {
+      onUpdateDocOptions((prev) => ({
+        ...prev,
+        pageSettings: updater(prev.pageSettings),
+      }));
+    },
+    [onUpdateDocOptions]
+  );
+
+  const handlePaperPresetChange = (value: string) => {
+    if (value !== 'A4' && value !== 'Letter' && value !== 'Legal') return;
+    const preset = PAPER_PRESETS[value as PaperPresetKey];
+    updatePageSettings((ps) => ({
+      ...ps,
+      paperSizeKind: preset.kind,
+      paperWidth: preset.width,
+      paperHeight: preset.height,
+    }));
+  };
+
+  const handleMarginChange = (side: MarginSide, rawValue: string) => {
+    const parsed = parseFloat(rawValue);
+    if (Number.isNaN(parsed)) return;
+    const hundredths = Math.max(0, Math.min(300, Math.round(parsed * 100)));
+    updatePageSettings((ps) => ({ ...ps, [side]: hundredths }));
+  };
+
+  const applyUniformMargins = (inches: number) => {
+    const hundredths = Math.round(inches * 100);
+    updatePageSettings((ps) => ({
+      ...ps,
+      marginTop: hundredths,
+      marginBottom: hundredths,
+      marginLeft: hundredths,
+      marginRight: hundredths,
+    }));
+  };
+
+  const sheetStyle = {
+    fontFamily: opts.fontFamily || 'Calibri, Segoe UI, sans-serif',
+    '--paper-width': `${paperDims.widthIn}in`,
+    '--paper-min-height': `${paperDims.heightIn}in`,
+    '--paper-pad-top': `${paperDims.marginTopIn}in`,
+    '--paper-pad-right': `${paperDims.marginRightIn}in`,
+    '--paper-pad-bottom': `${paperDims.marginBottomIn}in`,
+    '--paper-pad-left': `${paperDims.marginLeftIn}in`,
+    '--doc-font-size': `${opts.fontSizePt || 11}pt`,
+    '--screen-font-size': `${effectiveFontSizePt}pt`,
+    '--doc-cols': String(Math.max(1, opts.columns)),
+    '--screen-cols': String(Math.max(1, effectiveColumns)),
+    '--doc-col-rule':
+      opts.columns > 1 && opts.columnLineVisible ? '1px solid #cccccc' : 'none',
+  } as CSSProperties;
 
   return (
     <div className={`preview-layout${isFullscreen ? ' is-fullscreen' : ''}`}>
+      <style>{dynamicPrintCss}</style>
+
       {isFullscreen && (
         <div className="fullscreen-bar">
           <div className="fullscreen-bar-left">
@@ -236,7 +298,7 @@ export function DocumentView({
 
             <label
               className="checkbox-label"
-              title="Hide header, footer, student lines, and extra blank SAQ lines to fit more questions"
+              title="Hide header, footer, student lines, and extra blank SAQ lines on screen to fit more questions (all restored when printing)"
             >
               <input
                 type="checkbox"
@@ -318,42 +380,46 @@ export function DocumentView({
           className={`paper-sheet${isFullscreen ? ' is-fullscreen' : ''}${
             hideChromeInCompact ? ' is-compact' : ''
           }`}
-          style={{
-            fontFamily: opts.fontFamily || 'Calibri, Segoe UI, sans-serif',
-            fontSize: `${effectiveFontSizePt}pt`,
-          }}
+          style={sheetStyle}
         >
-          {showHeader && (
-            <div className="paper-header">
+          {opts.header.visible && (
+            <div
+              className="paper-header"
+              title={
+                opts.header.startPage > 1
+                  ? `Starts on page ${opts.header.startPage} when printed`
+                  : undefined
+              }
+            >
               <span>{resolveTokens(opts.header.field1, doc)}</span>
               <span>{resolveTokens(opts.header.field2, doc)}</span>
               <span>{resolveTokens(opts.header.field3, doc)}</span>
             </div>
           )}
 
-          {showTitleGroup && (
+          {opts.titleGroup.visible && (
             <div className="paper-title-group">
               {opts.titleGroup.title && <h1 className="paper-title">{opts.titleGroup.title}</h1>}
               {opts.titleGroup.instructions && (
                 <div className="paper-instructions">{opts.titleGroup.instructions}</div>
               )}
               {(opts.titleGroup.showNameLine ||
-                opts.titleGroup.showDateLine ||
-                opts.titleGroup.showClassLine) && (
+                opts.titleGroup.showClassLine ||
+                opts.titleGroup.showDateLine) && (
                 <div className="paper-meta-lines">
                   {opts.titleGroup.showNameLine && (
                     <span className="paper-meta-line">
-                      Name: <span className="paper-meta-blank" />
-                    </span>
-                  )}
-                  {opts.titleGroup.showDateLine && (
-                    <span className="paper-meta-line">
-                      Date: <span className="paper-meta-blank" />
+                      {fieldLabels.field1} <span className="paper-meta-blank" />
                     </span>
                   )}
                   {opts.titleGroup.showClassLine && (
                     <span className="paper-meta-line">
-                      Class: <span className="paper-meta-blank" />
+                      {fieldLabels.field2} <span className="paper-meta-blank" />
+                    </span>
+                  )}
+                  {opts.titleGroup.showDateLine && (
+                    <span className="paper-meta-line">
+                      {fieldLabels.field3} <span className="paper-meta-blank" />
                     </span>
                   )}
                 </div>
@@ -363,14 +429,9 @@ export function DocumentView({
 
           <div
             ref={questionsRef}
-            className={`paper-questions${effectiveColumns > 1 ? ' multi-col' : ''} ${
-              !opts.columnLineVisible && !isFullscreen ? 'no-col-line' : ''
+            className={`paper-questions${effectiveColumns > 1 ? ' multi-col' : ''}${
+              !opts.columnLineVisible && !isFullscreen ? ' no-col-line' : ''
             }`}
-            style={
-              effectiveColumns > 1
-                ? { columnCount: effectiveColumns }
-                : { columnCount: 1 }
-            }
           >
             {activeItems.map((item, idx) => {
               const marksText = opts.showMarks ? formatMarks(item.marks, opts.marksFormat) : null;
@@ -398,9 +459,7 @@ export function DocumentView({
                   {item.type === 'MultipleChoice' && (
                     <div
                       className={`paper-choices ${
-                        (item.numberOfChoicesColumns || opts.mcColumns) === 2
-                          ? 'mc-cols-2'
-                          : 'mc-cols-1'
+                        getEffectiveMcColumns(item, opts) === 2 ? 'mc-cols-2' : 'mc-cols-1'
                       }`}
                     >
                       {item.choices.map((ch, cIdx) => {
@@ -424,13 +483,18 @@ export function DocumentView({
                       {showAnswerKey && item.answer.trim() ? (
                         <>
                           <div
-                            className={`paper-saq-answer${showAnswerLines ? ' with-lines' : ''}`}
+                            className={`paper-saq-answer${
+                              opts.answerLinesVisible ? ' with-lines' : ''
+                            }`}
                             style={{ color: keyColor }}
                           >
                             {item.answer}
                           </div>
-                          {showAnswerLines && !hideChromeInCompact && item.extraLines > 0 && (
-                            <div className="paper-saq-lines" style={{ marginTop: 0 }}>
+                          {opts.answerLinesVisible && item.extraLines > 0 && (
+                            <div
+                              className="paper-saq-lines paper-saq-extra-lines"
+                              style={{ marginTop: 0 }}
+                            >
                               {Array.from({ length: item.extraLines }).map((_, lineIdx) => (
                                 <div key={lineIdx} className="paper-saq-line" />
                               ))}
@@ -438,7 +502,7 @@ export function DocumentView({
                           )}
                         </>
                       ) : (
-                        showAnswerLines && (
+                        opts.answerLinesVisible && (
                           <div className="paper-saq-lines">
                             {Array.from({ length: getSaqLineCount(item) }).map((_, lineIdx) => (
                               <div key={lineIdx} className="paper-saq-line" />
@@ -453,8 +517,15 @@ export function DocumentView({
             })}
           </div>
 
-          {showFooter && (
-            <div className="paper-footer">
+          {opts.footer.visible && (
+            <div
+              className="paper-footer"
+              title={
+                opts.footer.startPage > 1
+                  ? `Starts on page ${opts.footer.startPage} when printed`
+                  : undefined
+              }
+            >
               <span>{resolveTokens(opts.footer.field1, doc)}</span>
               <span>{resolveTokens(opts.footer.field2, doc)}</span>
               <span>{resolveTokens(opts.footer.field3, doc)}</span>
@@ -495,6 +566,35 @@ export function DocumentView({
                 <option value={2}>2 Columns</option>
               </select>
             </div>
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                checked={opts.columnLineVisible}
+                onChange={(e) =>
+                  onUpdateDocOptions((prev) => ({
+                    ...prev,
+                    columnLineVisible: e.target.checked,
+                  }))
+                }
+              />
+              Column Divider Line
+            </label>
+            <div className="option-row">
+              <span>Font Family</span>
+              <select
+                className="select-input"
+                value={opts.fontFamily || 'Calibri'}
+                onChange={(e) =>
+                  onUpdateDocOptions((prev) => ({ ...prev, fontFamily: e.target.value }))
+                }
+              >
+                {fontOptions.map((font) => (
+                  <option key={font} value={font}>
+                    {font}
+                  </option>
+                ))}
+              </select>
+            </div>
             <div className="option-row">
               <span>Font Size (pt)</span>
               <input
@@ -511,6 +611,52 @@ export function DocumentView({
                 }
               />
             </div>
+            <div className="option-row">
+              <span>MCQ Columns</span>
+              <select
+                className="select-input"
+                value={opts.mcColumns}
+                onChange={(e) =>
+                  onUpdateDocOptions((prev) => ({ ...prev, mcColumns: Number(e.target.value) }))
+                }
+              >
+                <option value={1}>1 Column</option>
+                <option value={2}>2 Columns</option>
+              </select>
+            </div>
+            <div className="option-row">
+              <span>MCQ Lettering</span>
+              <select
+                className="select-input"
+                value={opts.mcLettering}
+                onChange={(e) =>
+                  onUpdateDocOptions((prev) => ({
+                    ...prev,
+                    mcLettering: e.target.value as DocumentOptions['mcLettering'],
+                  }))
+                }
+              >
+                <option value="UpperAlpha">A. B. C.</option>
+                <option value="LowerAlpha">a. b. c.</option>
+                <option value="Numeric">1. 2. 3.</option>
+              </select>
+            </div>
+            <div className="option-row">
+              <span>Key Text Color</span>
+              <span className="color-picker-wrap">
+                <input
+                  type="color"
+                  className="color-input"
+                  value={
+                    /^#[0-9a-fA-F]{6}$/.test(keyColor) ? keyColor.toLowerCase() : '#cc0000'
+                  }
+                  onChange={(e) =>
+                    onUpdateDocOptions((prev) => ({ ...prev, keyTextColor: e.target.value }))
+                  }
+                />
+                <span className="color-hex-label">{keyColor}</span>
+              </span>
+            </div>
             <label className="checkbox-label">
               <input
                 type="checkbox"
@@ -521,6 +667,106 @@ export function DocumentView({
               />
               Show SAQ Answer Lines
             </label>
+          </div>
+
+          <div className="options-group">
+            <div className="options-group-title">Page Setup</div>
+            <div className="option-row">
+              <span>Paper Size</span>
+              <select
+                className="select-input"
+                value={currentPaperPreset}
+                onChange={(e) => handlePaperPresetChange(e.target.value)}
+              >
+                {currentPaperPreset === 'Custom' && (
+                  <option value="Custom">
+                    Custom ({paperDims.widthIn}&quot; x {paperDims.heightIn}&quot;)
+                  </option>
+                )}
+                <option value="A4">A4</option>
+                <option value="Letter">Letter</option>
+                <option value="Legal">Legal</option>
+              </select>
+            </div>
+            <div className="option-row">
+              <span>Orientation</span>
+              <select
+                className="select-input"
+                value={opts.pageSettings.landscape ? 'landscape' : 'portrait'}
+                onChange={(e) =>
+                  updatePageSettings((ps) => ({ ...ps, landscape: e.target.value === 'landscape' }))
+                }
+              >
+                <option value="portrait">Portrait</option>
+                <option value="landscape">Landscape</option>
+              </select>
+            </div>
+            <div className="margin-grid">
+              <label className="margin-field">
+                <span>Top (in)</span>
+                <input
+                  type="number"
+                  className="number-input margin-input"
+                  min={0}
+                  max={3}
+                  step={0.05}
+                  value={paperDims.marginTopIn}
+                  onChange={(e) => handleMarginChange('marginTop', e.target.value)}
+                />
+              </label>
+              <label className="margin-field">
+                <span>Bottom</span>
+                <input
+                  type="number"
+                  className="number-input margin-input"
+                  min={0}
+                  max={3}
+                  step={0.05}
+                  value={paperDims.marginBottomIn}
+                  onChange={(e) => handleMarginChange('marginBottom', e.target.value)}
+                />
+              </label>
+              <label className="margin-field">
+                <span>Left (in)</span>
+                <input
+                  type="number"
+                  className="number-input margin-input"
+                  min={0}
+                  max={3}
+                  step={0.05}
+                  value={paperDims.marginLeftIn}
+                  onChange={(e) => handleMarginChange('marginLeft', e.target.value)}
+                />
+              </label>
+              <label className="margin-field">
+                <span>Right</span>
+                <input
+                  type="number"
+                  className="number-input margin-input"
+                  min={0}
+                  max={3}
+                  step={0.05}
+                  value={paperDims.marginRightIn}
+                  onChange={(e) => handleMarginChange('marginRight', e.target.value)}
+                />
+              </label>
+            </div>
+            <div className="margin-presets">
+              <span className="margin-presets-label">Presets:</span>
+              <button type="button" className="btn btn-sm" onClick={() => applyUniformMargins(0.5)}>
+                0.5&quot;
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => applyUniformMargins(0.75)}
+              >
+                0.75&quot;
+              </button>
+              <button type="button" className="btn btn-sm" onClick={() => applyUniformMargins(1)}>
+                1.0&quot;
+              </button>
+            </div>
           </div>
 
           <div className="options-group">
@@ -631,19 +877,6 @@ export function DocumentView({
               <label className="checkbox-label">
                 <input
                   type="checkbox"
-                  checked={opts.titleGroup.showDateLine}
-                  onChange={(e) =>
-                    onUpdateDocOptions((prev) => ({
-                      ...prev,
-                      titleGroup: { ...prev.titleGroup, showDateLine: e.target.checked },
-                    }))
-                  }
-                />
-                Date
-              </label>
-              <label className="checkbox-label">
-                <input
-                  type="checkbox"
                   checked={opts.titleGroup.showClassLine}
                   onChange={(e) =>
                     onUpdateDocOptions((prev) => ({
@@ -653,6 +886,19 @@ export function DocumentView({
                   }
                 />
                 Class
+              </label>
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={opts.titleGroup.showDateLine}
+                  onChange={(e) =>
+                    onUpdateDocOptions((prev) => ({
+                      ...prev,
+                      titleGroup: { ...prev.titleGroup, showDateLine: e.target.checked },
+                    }))
+                  }
+                />
+                Date
               </label>
             </div>
           </div>
@@ -674,6 +920,25 @@ export function DocumentView({
             </label>
             {opts.header.visible && (
               <>
+                <div className="option-row">
+                  <span>Start Page</span>
+                  <input
+                    type="number"
+                    className="number-input"
+                    min={1}
+                    max={10}
+                    value={opts.header.startPage}
+                    onChange={(e) =>
+                      onUpdateDocOptions((prev) => ({
+                        ...prev,
+                        header: {
+                          ...prev.header,
+                          startPage: Math.max(1, Number(e.target.value) || 1),
+                        },
+                      }))
+                    }
+                  />
+                </div>
                 <input
                   type="text"
                   className="text-input"
@@ -727,6 +992,25 @@ export function DocumentView({
             </label>
             {opts.footer.visible && (
               <>
+                <div className="option-row">
+                  <span>Start Page</span>
+                  <input
+                    type="number"
+                    className="number-input"
+                    min={1}
+                    max={10}
+                    value={opts.footer.startPage}
+                    onChange={(e) =>
+                      onUpdateDocOptions((prev) => ({
+                        ...prev,
+                        footer: {
+                          ...prev.footer,
+                          startPage: Math.max(1, Number(e.target.value) || 1),
+                        },
+                      }))
+                    }
+                  />
+                </div>
                 <input
                   type="text"
                   className="text-input"

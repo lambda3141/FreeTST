@@ -127,4 +127,58 @@ describe('txtExporter', () => {
     expect(txt).not.toContain('1. Active MCQ');
     expect(txt).toContain('Inactive SAQ\n\nNotes: Accept equivalent phrasing');
   });
+
+  it('round-trips MCQs, SAQs, and mixed exams cleanly with includeNotes=true', () => {
+    const mcqWithNotes: MultipleChoiceItem = {
+      ...makeMcq('m1', 'Which ion is primarily intracellular?', ['Sodium', 'Potassium', 'Chloride', 'Bicarbonate'], 1),
+      notes: 'Remember K+ ~140 mEq/L inside cells.\nReview Na+/K+ ATPase.',
+    };
+    const saqWithNotes: ShortAnswerItem = {
+      ...makeSaq(
+        's1',
+        'List two causes of intradialytic hypotension.',
+        'Excessive ultrafiltration rate and autonomic neuropathy.'
+      ),
+      notes: 'Accept antihypertensive medication timing as well.\n1 mark per valid cause.',
+    };
+
+    // 1) MCQ-only with notes
+    const mcqTxt = exportQuestionsToTxt([mcqWithNotes], { includeNotes: true, lineEnding: '\n' });
+    const reMcq = importTxtQuestions(mcqTxt, { format: 'auto' });
+    expect(reMcq.detectedFormat).toBe('mcq');
+    expect(reMcq.warnings).toHaveLength(0);
+    expect(reMcq.items).toHaveLength(1);
+    expect((reMcq.items[0] as MultipleChoiceItem).choices[3].text).toBe('Bicarbonate');
+    expect(reMcq.items[0].notes).toBe(mcqWithNotes.notes);
+
+    // 2) SAQ-only with notes
+    const saqTxt = exportQuestionsToTxt([saqWithNotes], { includeNotes: true, lineEnding: '\r\n' });
+    const reSaq = importTxtQuestions(saqTxt, { format: 'auto' });
+    expect(reSaq.detectedFormat).toBe('saq');
+    expect(reSaq.warnings).toHaveLength(0);
+    expect(reSaq.items).toHaveLength(1);
+    expect((reSaq.items[0] as ShortAnswerItem).answer).toBe(saqWithNotes.answer);
+    expect(reSaq.items[0].notes).toBe(saqWithNotes.notes);
+
+    // 3) Mixed MCQ + SAQ exam with notes
+    const mixedTxt = exportQuestionsToTxt([mcqWithNotes, saqWithNotes], {
+      includeNotes: true,
+      lineEnding: '\r\n',
+    });
+    const reMixed = importTxtQuestions(mixedTxt, { format: 'auto' });
+    expect(reMixed.detectedFormat).toBe('mixed');
+    expect(reMixed.warnings).toHaveLength(0);
+    expect(reMixed.items).toHaveLength(2);
+    expect(reMixed.items[0].type).toBe('MultipleChoice');
+    expect(reMixed.items[0].notes).toBe(mcqWithNotes.notes);
+    expect((reMixed.items[0] as MultipleChoiceItem).choices.map((c) => c.isCorrect)).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
+    expect(reMixed.items[1].type).toBe('ShortAnswer');
+    expect((reMixed.items[1] as ShortAnswerItem).answer).toBe(saqWithNotes.answer);
+    expect(reMixed.items[1].notes).toBe(saqWithNotes.notes);
+  });
 });

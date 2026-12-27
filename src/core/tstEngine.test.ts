@@ -34,6 +34,22 @@ describe('rtf utilities', () => {
       '}\r\n';
     expect(rtfToPlainText(sample)).toBe('Beta-blockers. They prevent reflex tachycardia.');
   });
+
+  it('supports custom fontFamily and fontSizePt options while preserving single-arg defaults', () => {
+    const defaultRtf = plainTextToRtf('Hello');
+    expect(defaultRtf).toContain('{\\fonttbl{\\f0\\fnil Calibri;}}');
+    expect(defaultRtf).toContain('\\pard\\f0\\fs24 Hello\\par');
+
+    const customRtf = plainTextToRtf('Hello world', { fontFamily: 'Times New Roman', fontSizePt: 10.5 });
+    expect(customRtf).toContain('{\\fonttbl{\\f0\\fnil Times New Roman;}}');
+    expect(customRtf).toContain('\\pard\\f0\\fs21 Hello world\\par');
+    expect(rtfToPlainText(customRtf)).toBe('Hello world');
+
+    const arialRtf = plainTextToRtf('Clinical stem', { fontFamily: 'Arial', fontSizePt: 14 });
+    expect(arialRtf).toContain('{\\fonttbl{\\f0\\fnil Arial;}}');
+    expect(arialRtf).toContain('\\pard\\f0\\fs28 Clinical stem\\par');
+    expect(rtfToPlainText(arialRtf)).toBe('Clinical stem');
+  });
 });
 
 describe('color conversion', () => {
@@ -217,5 +233,228 @@ describe('fresh document serialization', () => {
     expect((reparsed.items[1] as ShortAnswerItem).answer).toBe(
       'Convective movement of water across a semipermeable membrane.'
     );
+  });
+
+  it('safely serializes $ replacement patterns in titles, headers, footers, instructions, and items', () => {
+    const baseDoc = createEmptyTestDocument();
+    const initialXml = serializeTstXml(baseDoc);
+    const doc = parseTstXml(initialXml);
+
+    doc.documentOptions.titleGroup.title = 'Cost $100 & $& $` $\' $$ Exam';
+    doc.documentOptions.titleGroup.instructions = 'Budget is $1,200 ($& per unit) $1 $2';
+    doc.documentOptions.header.field1 = 'Header $& $1';
+    doc.documentOptions.footer.field2 = 'Footer $$\' $`';
+    doc.items.push({
+      id: '33333333-3333-4333-8333-333333333333',
+      type: 'ShortAnswer',
+      stem: 'A filter costs $& or $100 each. Calculate $$.',
+      answer: 'Total is $100 + $& = $200.',
+      autoLines: true,
+      extraLines: 0,
+      marks: 1,
+      isActive: true,
+      isSample: false,
+      keepTogether: true,
+      notes: 'Note $& $\' $` $1',
+      level: '------',
+      category: '------',
+      group: '------',
+      originalIndex: 0,
+    });
+
+    const serialized = serializeTstXml(doc);
+    const reparsed = parseTstXml(serialized);
+
+    expect(reparsed.documentOptions.titleGroup.title).toBe('Cost $100 & $& $` $\' $$ Exam');
+    expect(reparsed.documentOptions.titleGroup.instructions).toBe('Budget is $1,200 ($& per unit) $1 $2');
+    expect(reparsed.documentOptions.header.field1).toBe('Header $& $1');
+    expect(reparsed.documentOptions.footer.field2).toBe('Footer $$\' $`');
+    expect(reparsed.items).toHaveLength(1);
+    const item = reparsed.items[0] as ShortAnswerItem;
+    expect(item.stem).toBe('A filter costs $& or $100 each. Calculate $$.');
+    expect(item.answer).toBe('Total is $100 + $& = $200.');
+    expect(item.notes).toBe('Note $& $\' $` $1');
+  });
+
+  it('persists fontFamily and fontSizePt edits in raw XML round-trip and item RTF', () => {
+    const baseXml = [
+      '\uFEFF<?xml version="1.0" encoding="utf-8"?>',
+      '<Test xmlns="http://www.schoolhousetech.com">',
+      '  <Info><Application>Schoolhouse Test 6</Application><VersionMajor>6</VersionMajor><VersionMinor>1</VersionMinor><VersionBuild>6</VersionBuild><VersionRevision>0</VersionRevision><FileType>Document</FileType><DocumentInfo /></Info>',
+      '  <TestOptions>',
+      '    <Property Name="IsRightToLeft" Type="Boolean" Value="False" />',
+      '    <Property Name="CurrentTestVersion" Type="Int32" Value="1" />',
+      '    <Property Name="SerialNumber" Type="String" Value="0" />',
+      '    <DefaultFonts>',
+      '      <DocumentNumbering><Property Name="Font" Type="Font" Value="Calibri|12" /></DocumentNumbering>',
+      '      <Questions><Property Name="Font" Type="Font" Value="Calibri|12" /><Property Name="Color" Type="Color" Value="-16777216" /></Questions>',
+      '    </DefaultFonts>',
+      '  </TestOptions>',
+      '  <DocumentOptions>',
+      '    <Layout>',
+      '      <Property Name="Columns" Type="DocumentColumnEnumeration" Value="0" />',
+      '      <Property Name="EditQuestionNumberingFont" Type="String" Value="Calibri, 12, Regular" />',
+      '    </Layout>',
+      '  </DocumentOptions>',
+      '  <TestData />',
+      '</Test>',
+    ].join('\r\n');
+
+    const doc = parseTstXml(baseXml);
+    expect(doc.documentOptions.fontFamily).toBe('Calibri');
+    expect(doc.documentOptions.fontSizePt).toBe(12);
+
+    doc.documentOptions.fontFamily = 'Times New Roman';
+    doc.documentOptions.fontSizePt = 11;
+    doc.items.push({
+      id: '44444444-4444-4444-8444-444444444444',
+      type: 'MultipleChoice',
+      stem: 'Sample font stem',
+      choices: [
+        { id: 'c1', text: 'Choice A', isCorrect: true, locked: false, active: 0 },
+        { id: 'c2', text: 'Choice B', isCorrect: false, locked: false, active: 0 },
+      ],
+      numberOfChoicesColumns: 1,
+      randomActivation: false,
+      randomActivationLimit: 4,
+      marks: 1,
+      isActive: true,
+      isSample: false,
+      keepTogether: true,
+      notes: '',
+      level: '------',
+      category: '------',
+      group: '------',
+      originalIndex: 0,
+    });
+
+    const serialized = serializeTstXml(doc);
+    expect(serialized).toContain(
+      '<Questions><Property Name="Font" Type="Font" Value="Times New Roman|11" />'
+    );
+    expect(serialized).toContain(
+      '<DocumentNumbering><Property Name="Font" Type="Font" Value="Calibri|12" /></DocumentNumbering>'
+    );
+    expect(serialized).toContain(
+      '<Property Name="EditQuestionNumberingFont" Type="String" Value="Times New Roman, 11, Regular" />'
+    );
+
+    const reparsed = parseTstXml(serialized);
+    expect(reparsed.documentOptions.fontFamily).toBe('Times New Roman');
+    expect(reparsed.documentOptions.fontSizePt).toBe(11);
+    const mc = reparsed.items[0] as MultipleChoiceItem;
+    expect(mc.stemRtf).toContain('Times New Roman;');
+    expect(mc.stemRtf).toContain('\\fs22');
+    expect(mc.choices[0].rtf).toContain('Times New Roman;');
+    expect(mc.choices[0].rtf).toContain('\\fs22');
+  });
+
+  it('preserves custom TitleGroup field labels on Document and AnswerSheet and falls back when blank', () => {
+    const doc = createEmptyTestDocument();
+    doc.documentOptions.titleGroup.field1Label = 'Student Name:';
+    doc.documentOptions.titleGroup.field2Label = 'Roll No:';
+    doc.documentOptions.titleGroup.field3Label = 'Exam Date:';
+    doc.answerSheetOptions.titleGroup.field1Label = 'Candidate:';
+    doc.answerSheetOptions.titleGroup.field2Label = 'Seat #:';
+    doc.answerSheetOptions.titleGroup.showDateLine = false;
+    doc.answerSheetOptions.titleGroup.field3Label = 'Hidden Date:';
+
+    const xml = serializeTstXml(doc);
+    const parsed = parseTstXml(xml);
+
+    expect(parsed.documentOptions.titleGroup.field1Label).toBe('Student Name:');
+    expect(parsed.documentOptions.titleGroup.field2Label).toBe('Roll No:');
+    expect(parsed.documentOptions.titleGroup.field3Label).toBe('Exam Date:');
+    expect(parsed.answerSheetOptions.titleGroup.field1Label).toBe('Candidate:');
+    expect(parsed.answerSheetOptions.titleGroup.field2Label).toBe('Seat #:');
+    expect(parsed.answerSheetOptions.titleGroup.showDateLine).toBe(false);
+    expect(parsed.answerSheetOptions.titleGroup.field3Label).toBeUndefined();
+
+    // Re-serialize via rawXmlSource path and verify labels survive + toggling date line back on falls back to '<D>'
+    parsed.answerSheetOptions.titleGroup.showDateLine = true;
+    const xml2 = serializeTstXml(parsed);
+    const parsed2 = parseTstXml(xml2);
+
+    expect(parsed2.documentOptions.titleGroup.field1Label).toBe('Student Name:');
+    expect(parsed2.documentOptions.titleGroup.field2Label).toBe('Roll No:');
+    expect(parsed2.documentOptions.titleGroup.field3Label).toBe('Exam Date:');
+    expect(parsed2.answerSheetOptions.titleGroup.field1Label).toBe('Candidate:');
+    expect(parsed2.answerSheetOptions.titleGroup.field2Label).toBe('Seat #:');
+    expect(parsed2.answerSheetOptions.titleGroup.showDateLine).toBe(true);
+    expect(parsed2.answerSheetOptions.titleGroup.field3Label).toBe('<D>');
+  });
+
+  it('preserves unsupported <TestData> elements at exact slot positions across round-trips', () => {
+    const sectionXml =
+      '<SectionTitle>\r\n      <Property Name="TextString1" Type="String" Value="Section A &amp; $100" />\r\n    </SectionTitle>';
+    const textBlockXml =
+      '<TextBlock>\r\n      <Property Name="TextString1" Type="String" Value="Read passage: a &gt; b" />\r\n    </TextBlock>';
+    const dividerXml = '<Divider Name="Div1" />';
+    const trueFalseXml =
+      '<TrueFalse>\r\n      <Property Name="TextString1" Type="String" Value="Urea crosses membranes freely." />\r\n      <Sub><Property Name="Answer" Type="Boolean" Value="True" /></Sub>\r\n    </TrueFalse>';
+
+    const sampleXml = [
+      '\uFEFF<?xml version="1.0" encoding="utf-8"?>',
+      '<Test xmlns="http://www.schoolhousetech.com">',
+      '  <Info><Application>Schoolhouse Test 6</Application><VersionMajor>6</VersionMajor><VersionMinor>1</VersionMinor><VersionBuild>6</VersionBuild><VersionRevision>0</VersionRevision><FileType>Document</FileType><DocumentInfo /></Info>',
+      '  <TestOptions><Property Name="IsRightToLeft" Type="Boolean" Value="False" /><Property Name="CurrentTestVersion" Type="Int32" Value="1" /><Property Name="SerialNumber" Type="String" Value="0" /></TestOptions>',
+      '  <DocumentOptions />',
+      '  <AnswerSheetOptions />',
+      '  <SolutionOptions />',
+      '  <TestData>',
+      `    ${sectionXml}`,
+      '    <ShortAnswer>',
+      '      <Property Name="ItemGuid" Type="String" Value="sa-1" />',
+      '      <Property Name="TextString1" Type="String" Value="Question 1" />',
+      '      <Property Name="TextString2" Type="String" Value="Answer 1" />',
+      '    </ShortAnswer>',
+      `    ${textBlockXml}`,
+      `    ${dividerXml}`,
+      '    <ShortAnswer>',
+      '      <Property Name="ItemGuid" Type="String" Value="sa-2" />',
+      '      <Property Name="TextString1" Type="String" Value="Question 2" />',
+      '      <Property Name="TextString2" Type="String" Value="Answer 2" />',
+      '    </ShortAnswer>',
+      `    ${trueFalseXml}`,
+      '  </TestData>',
+      '</Test>',
+    ].join('\r\n');
+
+    const doc = parseTstXml(sampleXml);
+    expect(doc.items).toHaveLength(2);
+    expect(doc.preservedUnknownNodes).toHaveLength(4);
+    expect(doc.preservedUnknownNodes?.map((n) => ({ index: n.index, tagName: n.tagName }))).toEqual([
+      { index: 0, tagName: 'SectionTitle' },
+      { index: 1, tagName: 'TextBlock' },
+      { index: 1, tagName: 'Divider' },
+      { index: 2, tagName: 'TrueFalse' },
+    ]);
+    expect(doc.preservedUnknownNodes?.[0].rawXml).toBe(sectionXml);
+    expect(doc.preservedUnknownNodes?.[1].rawXml).toBe(textBlockXml);
+    expect(doc.preservedUnknownNodes?.[2].rawXml).toBe(dividerXml);
+    expect(doc.preservedUnknownNodes?.[3].rawXml).toBe(trueFalseXml);
+
+    // Edit an item and serialize back
+    (doc.items[0] as ShortAnswerItem).stem = 'Edited Question 1';
+    const serialized = serializeTstXml(doc);
+
+    // Verify exact ordering in serialized XML
+    const posSection = serialized.indexOf('<SectionTitle>');
+    const posQ1 = serialized.indexOf('Edited Question 1');
+    const posTextBlock = serialized.indexOf('<TextBlock>');
+    const posDivider = serialized.indexOf('<Divider Name="Div1" />');
+    const posQ2 = serialized.indexOf('Question 2');
+    const posTF = serialized.indexOf('<TrueFalse>');
+    expect(posSection).toBeGreaterThan(-1);
+    expect(posSection).toBeLessThan(posQ1);
+    expect(posQ1).toBeLessThan(posTextBlock);
+    expect(posTextBlock).toBeLessThan(posDivider);
+    expect(posDivider).toBeLessThan(posQ2);
+    expect(posQ2).toBeLessThan(posTF);
+
+    // Re-parse and verify lossless preservation across second round-trip
+    const reparsed = parseTstXml(serialized);
+    expect(reparsed.items).toHaveLength(2);
+    expect(reparsed.preservedUnknownNodes).toEqual(doc.preservedUnknownNodes);
   });
 });

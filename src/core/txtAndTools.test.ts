@@ -194,6 +194,143 @@ describe('txtImporter', () => {
     expect((result.items[0] as ShortAnswerItem).answer).toBe('');
   });
 
+  it('detects and imports mixed MCQ + SAQ exams in auto and mixed formats', () => {
+    const text = [
+      '1. Which organ produces erythropoietin?',
+      'A. Liver',
+      'B. Kidney',
+      'C. Spleen',
+      'D. Heart',
+      'Answer: B',
+      '',
+      '2. Define ultrafiltration.',
+      '',
+      'Model answer:',
+      'Convective movement of water across a semipermeable membrane.',
+      '',
+      '3. Normal serum potassium is:',
+      'A) 1.5 - 2.5 mEq/L',
+      'B) 3.5 - 5.0 mEq/L',
+      'C) 6.5 - 8.0 mEq/L',
+      'Answer: B',
+      '',
+      '4. Name the primary buffer system in blood.',
+      'Answer: Bicarbonate buffer system.',
+    ].join('\n');
+
+    expect(detectTxtFormat(text)).toBe('mixed');
+
+    for (const fmt of ['auto', 'mixed'] as const) {
+      const result = importTxtQuestions(text, { format: fmt, defaultMarks: 2 });
+      expect(result.detectedFormat).toBe('mixed');
+      expect(result.warnings).toHaveLength(0);
+      expect(result.items).toHaveLength(4);
+      expect(result.items.map((i) => i.type)).toEqual([
+        'MultipleChoice',
+        'ShortAnswer',
+        'MultipleChoice',
+        'ShortAnswer',
+      ]);
+      expect((result.items[0] as MultipleChoiceItem).choices[1].isCorrect).toBe(true);
+      expect((result.items[1] as ShortAnswerItem).answer).toBe(
+        'Convective movement of water across a semipermeable membrane.'
+      );
+      expect((result.items[3] as ShortAnswerItem).answer).toBe('Bicarbonate buffer system.');
+    }
+  });
+
+  it('imports Notes: lines for both MCQs and SAQs without corrupting choices or creating bogus questions', () => {
+    const text = [
+      '1. First-line drug for hyperkalemia cardiac stabilization:',
+      'A. Calcium gluconate',
+      'B. Insulin',
+      'C. Sodium polystyrene',
+      'Answer: A',
+      'Notes: Stabilizes cardiac membrane within minutes.',
+      'Does not lower serum K+ directly.',
+      '',
+      '2. What is disequilibrium syndrome?',
+      '',
+      'Model answer:',
+      'Neurologic symptoms due to rapid osmolar shift during initial HD.',
+      '',
+      'Notes: Prevent with short initial sessions.',
+      'Target lower blood flow.',
+      '',
+      '3. Define Kt/V.',
+      '',
+      'Model answer:',
+      'Dimensionless measure of dialysis adequacy.',
+      'Note: Minimum target spKt/V is 1.2.',
+    ].join('\n');
+
+    const result = importTxtQuestions(text, { format: 'auto' });
+    expect(result.detectedFormat).toBe('mixed');
+    expect(result.warnings).toHaveLength(0);
+    expect(result.items).toHaveLength(3);
+
+    const mcq = result.items[0] as MultipleChoiceItem;
+    expect(mcq.choices[2].text).toBe('Sodium polystyrene');
+    expect(mcq.notes).toBe(
+      'Stabilizes cardiac membrane within minutes.\nDoes not lower serum K+ directly.'
+    );
+
+    const saq1 = result.items[1] as ShortAnswerItem;
+    expect(saq1.answer).toBe('Neurologic symptoms due to rapid osmolar shift during initial HD.');
+    expect(saq1.notes).toBe('Prevent with short initial sessions.\nTarget lower blood flow.');
+
+    const saq2 = result.items[2] as ShortAnswerItem;
+    expect(saq2.answer).toBe('Dimensionless measure of dialysis adequacy.');
+    expect(saq2.notes).toBe('Minimum target spKt/V is 1.2.');
+  });
+
+  it('handles lettered lines inside SAQ Model answer, single lettered SAQ stems, and lettered MCQ note continuations', () => {
+    const text = [
+      '1. List two complications of hemodialysis.',
+      'Model answer:',
+      'A. Intradialytic hypotension',
+      'B. Muscle cramps',
+      '',
+      '2. Regarding vascular access:',
+      'A. State the preferred permanent access.',
+      '',
+      'Model answer:',
+      'Arteriovenous fistula (AVF).',
+      '',
+      '3. Which ion is primarily intracellular?',
+      'A. Sodium',
+      'B. Potassium',
+      'Answer: B',
+      'Notes: Teaching points:',
+      'A. Intracellular K+ is ~140 mEq/L.',
+      'B. Extracellular Na+ is ~140 mEq/L.',
+    ].join('\n');
+
+    expect(detectTxtFormat(text)).toBe('mixed');
+    const result = importTxtQuestions(text, { format: 'auto' });
+    expect(result.detectedFormat).toBe('mixed');
+    expect(result.warnings).toHaveLength(0);
+    expect(result.items).toHaveLength(3);
+
+    const saq1 = result.items[0] as ShortAnswerItem;
+    expect(saq1.type).toBe('ShortAnswer');
+    expect(saq1.stem).toBe('List two complications of hemodialysis.');
+    expect(saq1.answer).toBe('A. Intradialytic hypotension\nB. Muscle cramps');
+
+    const saq2 = result.items[1] as ShortAnswerItem;
+    expect(saq2.type).toBe('ShortAnswer');
+    expect(saq2.stem).toBe('Regarding vascular access:\nA. State the preferred permanent access.');
+    expect(saq2.answer).toBe('Arteriovenous fistula (AVF).');
+
+    const mcq = result.items[2] as MultipleChoiceItem;
+    expect(mcq.type).toBe('MultipleChoice');
+    expect(mcq.choices.map((c) => c.text)).toEqual(['Sodium', 'Potassium']);
+    expect(mcq.choices[1].isCorrect).toBe(true);
+    expect(mcq.notes).toBe(
+      'Teaching points:\nA. Intracellular K+ is ~140 mEq/L.\nB. Extracellular Na+ is ~140 mEq/L.'
+    );
+  });
+
   it.runIf(existsSync('E:\\Work\\Dialysis\\Exam\\Finals\\6th\\MCQs A.txt'))(
     'imports real MCQ file E:\\Work\\Dialysis\\Exam\\Finals\\6th\\MCQs A.txt cleanly',
     () => {

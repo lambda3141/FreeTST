@@ -62,6 +62,9 @@ export interface TitleGroupConfig {
   showNameLine: boolean;
   showDateLine: boolean;
   showClassLine: boolean;
+  field1Label?: string;
+  field2Label?: string;
+  field3Label?: string;
 }
 
 export interface PageSettings {
@@ -128,6 +131,12 @@ export interface TestOptions {
   serialNumber: string;
 }
 
+export interface PreservedUnknownNode {
+  index: number;
+  tagName: string;
+  rawXml: string;
+}
+
 export interface TestDocument {
   info: TestInfo;
   testOptions: TestOptions;
@@ -141,9 +150,15 @@ export interface TestDocument {
    * survive lossless two-way round-trip serialization.
    */
   rawXmlSource?: string;
+  /**
+   * Preserved raw XML of unsupported <TestData> elements (e.g. SectionTitle,
+   * TextBlock, Matching, TrueFalse) along with their item-slot index so opening
+   * and saving a .tst file never silently deletes them.
+   */
+  preservedUnknownNodes?: Array<{ index: number; tagName: string; rawXml: string }>;
 }
 
-export type TxtImportFormat = 'mcq' | 'saq' | 'auto';
+export type TxtImportFormat = 'mcq' | 'saq' | 'mixed' | 'auto';
 
 export interface TxtImportWarning {
   blockIndex: number;
@@ -153,7 +168,7 @@ export interface TxtImportWarning {
 }
 
 export interface TxtImportResult {
-  detectedFormat: 'mcq' | 'saq';
+  detectedFormat: 'mcq' | 'saq' | 'mixed';
   items: QuestionItem[];
   warnings: TxtImportWarning[];
 }

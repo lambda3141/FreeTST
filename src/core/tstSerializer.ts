@@ -1,4 +1,4 @@
-import { plainTextToRtf } from './rtf';
+import { plainTextToRtf, type PlainTextToRtfOptions } from './rtf';
 import { hexToArgbInt } from './tstParser';
 import type {
   ChoiceItem,
@@ -75,6 +75,15 @@ function mcLetteringToInt(val: DocumentOptions['mcLettering']): string {
   }
 }
 
+function resolveTitleFieldLabel(
+  visible: boolean,
+  customLabel: string | undefined,
+  fallback: string
+): string {
+  if (!visible) return '';
+  return customLabel && customLabel.trim().length > 0 ? customLabel : fallback;
+}
+
 /**
  * Updates a single `<Property Name="..." ... Value="..." />` inside an XML section string.
  */
@@ -83,7 +92,10 @@ function replacePropertyValue(sectionXml: string, propName: string, newValue: st
   const regex = new RegExp(
     `(<Property\\s+Name="${escapedName}"\\s+Type="[^"]*"\\s+Value=")[^"]*("\\s*\\/>)`
   );
-  return sectionXml.replace(regex, `$1${escapeXmlAttr(newValue)}$2`);
+  return sectionXml.replace(
+    regex,
+    (_, prefix: string, suffix: string) => `${prefix}${escapeXmlAttr(newValue)}${suffix}`
+  );
 }
 
 /**
@@ -111,7 +123,7 @@ interface DerivedFields {
   itemGuid: string;
 }
 
-function buildChoiceItemXml(choice: ChoiceItem): string {
+function buildChoiceItemXml(choice: ChoiceItem, rtfOptions: PlainTextToRtfOptions): string {
   const raw = choice.rawProperties ?? {};
   const orderedKeys = [
     'Index',
@@ -131,7 +143,7 @@ function buildChoiceItemXml(choice: ChoiceItem): string {
     Identity: { type: 'String', value: raw.Identity?.value ?? '' },
     Key: { type: 'String', value: raw.Key?.value ?? '' },
     TextString: { type: 'String', value: choice.text },
-    TextRtf: { type: 'String', value: choice.text ? plainTextToRtf(choice.text) : '' },
+    TextRtf: { type: 'String', value: choice.text ? plainTextToRtf(choice.text, rtfOptions) : '' },
     TextRtl: { type: 'Boolean', value: raw.TextRtl?.value ?? 'False' },
     Image: { type: 'Image', value: raw.Image?.value ?? '' },
     SelectedKey: { type: 'Boolean', value: boolStr(choice.isCorrect) },
@@ -155,8 +167,13 @@ function buildChoiceItemXml(choice: ChoiceItem): string {
   return lines.join('\r\n');
 }
 
-function buildShortAnswerXml(item: ShortAnswerItem, derived: DerivedFields): string {
+function buildShortAnswerXml(
+  item: ShortAnswerItem,
+  derived: DerivedFields,
+  rtfOptions: PlainTextToRtfOptions
+): string {
   const raw = item.rawProperties ?? {};
+  const defaultFontVal = `${rtfOptions.fontFamily || 'Calibri'}|${rtfOptions.fontSizePt ?? 12}`;
   const defaults: Array<[string, string, string]> = [
     ['AutoLines', 'Boolean', boolStr(item.autoLines)],
     ['ExtraLines', 'Int32', String(item.extraLines)],
@@ -185,14 +202,14 @@ function buildShortAnswerXml(item: ShortAnswerItem, derived: DerivedFields): str
     ['HasPicture', 'String', raw.HasPicture?.value ?? 'No'],
     ['MarksValue', 'Decimal', String(item.marks)],
     ['QuestionNumber', 'String', derived.questionNumber],
-    ['TextFont', 'Font', raw.TextFont?.value ?? 'Calibri|12'],
+    ['TextFont', 'Font', raw.TextFont?.value ?? defaultFontVal],
     ['TextColor', 'Color', raw.TextColor?.value ?? '-16777216'],
-    ['ElementFont', 'Font', raw.ElementFont?.value ?? 'Calibri|12'],
+    ['ElementFont', 'Font', raw.ElementFont?.value ?? defaultFontVal],
     ['ElementColor', 'Color', raw.ElementColor?.value ?? '-16777216'],
     ['TextString1', 'String', item.stem],
-    ['TextRtf1', 'String', item.stem ? plainTextToRtf(item.stem) : ''],
+    ['TextRtf1', 'String', item.stem ? plainTextToRtf(item.stem, rtfOptions) : ''],
     ['TextString2', 'String', item.answer],
-    ['TextRtf2', 'String', item.answer ? plainTextToRtf(item.answer) : ''],
+    ['TextRtf2', 'String', item.answer ? plainTextToRtf(item.answer, rtfOptions) : ''],
     ['KeepTogether', 'Boolean', boolStr(item.keepTogether)],
     ['HasKeepTogether', 'Boolean', raw.HasKeepTogether?.value ?? 'True'],
     ['PictureAlignment', 'String', raw.PictureAlignment?.value ?? 'Top Left'],
@@ -240,8 +257,13 @@ function buildShortAnswerXml(item: ShortAnswerItem, derived: DerivedFields): str
   return lines.join('\r\n');
 }
 
-function buildMultipleChoiceXml(item: MultipleChoiceItem, derived: DerivedFields): string {
+function buildMultipleChoiceXml(
+  item: MultipleChoiceItem,
+  derived: DerivedFields,
+  rtfOptions: PlainTextToRtfOptions
+): string {
   const raw = item.rawProperties ?? {};
+  const defaultFontVal = `${rtfOptions.fontFamily || 'Calibri'}|${rtfOptions.fontSizePt ?? 12}`;
   const safeRandomLimit = Math.max(2, item.randomActivationLimit || item.choices.length || 4);
   const safeColumns = Math.max(1, item.numberOfChoicesColumns || 1);
   const defaults: Array<[string, string, string]> = [
@@ -271,12 +293,12 @@ function buildMultipleChoiceXml(item: MultipleChoiceItem, derived: DerivedFields
     ['HasPicture', 'String', raw.HasPicture?.value ?? 'No'],
     ['MarksValue', 'Decimal', String(item.marks)],
     ['QuestionNumber', 'String', derived.questionNumber],
-    ['TextFont', 'Font', raw.TextFont?.value ?? 'Calibri|12'],
+    ['TextFont', 'Font', raw.TextFont?.value ?? defaultFontVal],
     ['TextColor', 'Color', raw.TextColor?.value ?? '-16777216'],
-    ['ElementFont', 'Font', raw.ElementFont?.value ?? 'Calibri|12'],
+    ['ElementFont', 'Font', raw.ElementFont?.value ?? defaultFontVal],
     ['ElementColor', 'Color', raw.ElementColor?.value ?? '-16777216'],
     ['TextString1', 'String', item.stem],
-    ['TextRtf1', 'String', item.stem ? plainTextToRtf(item.stem) : ''],
+    ['TextRtf1', 'String', item.stem ? plainTextToRtf(item.stem, rtfOptions) : ''],
     ['TextString2', 'String', raw.TextString2?.value ?? ''],
     ['TextRtf2', 'String', raw.TextRtf2?.value ?? ''],
     ['KeepTogether', 'Boolean', boolStr(item.keepTogether)],
@@ -324,14 +346,18 @@ function buildMultipleChoiceXml(item: MultipleChoiceItem, derived: DerivedFields
   }
   lines.push('      <Choices>');
   for (const choice of item.choices) {
-    lines.push(buildChoiceItemXml(choice));
+    lines.push(buildChoiceItemXml(choice, rtfOptions));
   }
   lines.push('      </Choices>');
   lines.push('    </MultipleChoice>');
   return lines.join('\r\n');
 }
 
-function buildTestDataXml(items: QuestionItem[]): string {
+function buildTestDataXml(
+  items: QuestionItem[],
+  rtfOptions: PlainTextToRtfOptions,
+  preservedUnknownNodes?: Array<{ index: number; tagName: string; rawXml: string }>
+): string {
   const totalItems = items.length;
   const typeTotals: Record<string, number> = {
     MultipleChoice: 0,
@@ -346,8 +372,27 @@ function buildTestDataXml(items: QuestionItem[]): string {
     ShortAnswer: 0,
   };
 
+  const unknownBySlot = new Map<number, string[]>();
+  if (preservedUnknownNodes && preservedUnknownNodes.length > 0) {
+    for (const node of preservedUnknownNodes) {
+      const slot = Math.max(0, Math.min(totalItems, node.index));
+      const list = unknownBySlot.get(slot);
+      const indentedXml = `    ${node.rawXml.trimStart()}`;
+      if (list) {
+        list.push(indentedXml);
+      } else {
+        unknownBySlot.set(slot, [indentedXml]);
+      }
+    }
+  }
+
   const itemXmls: string[] = [];
   for (let i = 0; i < items.length; i++) {
+    const preUnknowns = unknownBySlot.get(i);
+    if (preUnknowns) {
+      itemXmls.push(...preUnknowns);
+    }
+
     const item = items[i];
     typeCounts[item.type] = (typeCounts[item.type] ?? 0) + 1;
     const typeCount = typeCounts[item.type];
@@ -367,10 +412,15 @@ function buildTestDataXml(items: QuestionItem[]): string {
     };
 
     if (item.type === 'ShortAnswer') {
-      itemXmls.push(buildShortAnswerXml(item, derived));
+      itemXmls.push(buildShortAnswerXml(item, derived, rtfOptions));
     } else {
-      itemXmls.push(buildMultipleChoiceXml(item, derived));
+      itemXmls.push(buildMultipleChoiceXml(item, derived, rtfOptions));
     }
+  }
+
+  const trailingUnknowns = unknownBySlot.get(totalItems);
+  if (trailingUnknowns) {
+    itemXmls.push(...trailingUnknowns);
   }
 
   if (itemXmls.length === 0) {
@@ -397,6 +447,12 @@ function buildInfoXml(doc: TestDocument): string {
 
 function updateRawXmlWithDoc(rawXml: string, doc: TestDocument): string {
   let xml = rawXml.charCodeAt(0) === 0xfeff ? rawXml.slice(1) : rawXml;
+  const rtfOptions: PlainTextToRtfOptions = {
+    fontFamily: doc.documentOptions.fontFamily,
+    fontSizePt: doc.documentOptions.fontSizePt,
+  };
+  const fontPipeVal = `${doc.documentOptions.fontFamily}|${doc.documentOptions.fontSizePt}`;
+  const fontCommaVal = `${doc.documentOptions.fontFamily}, ${doc.documentOptions.fontSizePt}, Regular`;
 
   // Update <Info>
   xml = updateSubSection(xml, 'Info', () => buildInfoXml(doc).trimStart());
@@ -407,6 +463,9 @@ function updateRawXmlWithDoc(rawXml: string, doc: TestDocument): string {
     s = replacePropertyValue(s, 'IsRightToLeft', boolStr(doc.testOptions.isRightToLeft));
     s = replacePropertyValue(s, 'CurrentTestVersion', String(doc.testOptions.currentTestVersion));
     s = replacePropertyValue(s, 'SerialNumber', doc.testOptions.serialNumber);
+    s = updateSubSection(s, 'DefaultFonts', (df) =>
+      updateSubSection(df, 'Questions', (q) => replacePropertyValue(q, 'Font', fontPipeVal))
+    );
     return s;
   });
 
@@ -424,6 +483,7 @@ function updateRawXmlWithDoc(rawXml: string, doc: TestDocument): string {
       l = replacePropertyValue(l, 'MarksFormat', marksFormatToInt(d.marksFormat));
       l = replacePropertyValue(l, 'AnswerLinesVisible', boolStr(d.answerLinesVisible));
       l = replacePropertyValue(l, 'KeyTextColor', String(hexToArgbInt(d.keyTextColor, -65536)));
+      l = replacePropertyValue(l, 'EditQuestionNumberingFont', fontCommaVal);
       return l;
     });
 
@@ -473,9 +533,21 @@ function updateRawXmlWithDoc(rawXml: string, doc: TestDocument): string {
       t = replacePropertyValue(t, 'Visible', boolStr(d.titleGroup.visible));
       t = replacePropertyValue(t, 'TitleText', d.titleGroup.title);
       t = replacePropertyValue(t, 'InstructionsText', d.titleGroup.instructions);
-      t = replacePropertyValue(t, 'Field1', d.titleGroup.showNameLine ? 'Name:' : '');
-      t = replacePropertyValue(t, 'Field2', d.titleGroup.showClassLine ? 'Class:' : '');
-      t = replacePropertyValue(t, 'Field3', d.titleGroup.showDateLine ? '<D>' : '');
+      t = replacePropertyValue(
+        t,
+        'Field1',
+        resolveTitleFieldLabel(d.titleGroup.showNameLine, d.titleGroup.field1Label, 'Name:')
+      );
+      t = replacePropertyValue(
+        t,
+        'Field2',
+        resolveTitleFieldLabel(d.titleGroup.showClassLine, d.titleGroup.field2Label, 'Class:')
+      );
+      t = replacePropertyValue(
+        t,
+        'Field3',
+        resolveTitleFieldLabel(d.titleGroup.showDateLine, d.titleGroup.field3Label, '<D>')
+      );
       return t;
     });
 
@@ -520,9 +592,21 @@ function updateRawXmlWithDoc(rawXml: string, doc: TestDocument): string {
       t = replacePropertyValue(t, 'Visible', boolStr(a.titleGroup.visible));
       t = replacePropertyValue(t, 'TitleText', a.titleGroup.title);
       t = replacePropertyValue(t, 'InstructionsText', a.titleGroup.instructions);
-      t = replacePropertyValue(t, 'Field1', a.titleGroup.showNameLine ? 'Name:' : '');
-      t = replacePropertyValue(t, 'Field2', a.titleGroup.showClassLine ? 'Class:' : '');
-      t = replacePropertyValue(t, 'Field3', a.titleGroup.showDateLine ? '<D>' : '');
+      t = replacePropertyValue(
+        t,
+        'Field1',
+        resolveTitleFieldLabel(a.titleGroup.showNameLine, a.titleGroup.field1Label, 'Name:')
+      );
+      t = replacePropertyValue(
+        t,
+        'Field2',
+        resolveTitleFieldLabel(a.titleGroup.showClassLine, a.titleGroup.field2Label, 'Class:')
+      );
+      t = replacePropertyValue(
+        t,
+        'Field3',
+        resolveTitleFieldLabel(a.titleGroup.showDateLine, a.titleGroup.field3Label, '<D>')
+      );
       return t;
     });
 
@@ -547,14 +631,14 @@ function updateRawXmlWithDoc(rawXml: string, doc: TestDocument): string {
     return s;
   });
 
-  // Rebuild <TestData>
-  const newTestData = buildTestDataXml(doc.items);
+  // Rebuild <TestData> (using replacer callback so `$` sequences in item text never corrupt XML)
+  const newTestData = buildTestDataXml(doc.items, rtfOptions, doc.preservedUnknownNodes);
   if (/<TestData\b[^>]*>[\s\S]*?<\/TestData>/.test(xml)) {
-    xml = xml.replace(/  ?<TestData\b[^>]*>[\s\S]*?<\/TestData>/, newTestData);
+    xml = xml.replace(/  ?<TestData\b[^>]*>[\s\S]*?<\/TestData>/, () => newTestData);
   } else if (/<TestData\s*\/>/.test(xml)) {
-    xml = xml.replace(/  ?<TestData\s*\/>/, newTestData);
+    xml = xml.replace(/  ?<TestData\s*\/>/, () => newTestData);
   } else {
-    xml = xml.replace('</Test>', `${newTestData}\r\n</Test>`);
+    xml = xml.replace('</Test>', () => `${newTestData}\r\n</Test>`);
   }
 
   return `\uFEFF${xml}`;
@@ -565,6 +649,10 @@ function buildFreshXml(doc: TestDocument): string {
   const a = doc.answerSheetOptions;
   const sol = doc.solutionOptions;
   const fontVal = `${d.fontFamily}|${d.fontSizePt}`;
+  const rtfOptions: PlainTextToRtfOptions = {
+    fontFamily: d.fontFamily,
+    fontSizePt: d.fontSizePt,
+  };
 
   const lines: string[] = [
     '\uFEFF<?xml version="1.0" encoding="utf-8"?>',
@@ -633,9 +721,24 @@ function buildFreshXml(doc: TestDocument): string {
     propLine('      ', 'Visible', 'Boolean', boolStr(d.titleGroup.visible)),
     propLine('      ', 'TitleText', 'String', d.titleGroup.title),
     propLine('      ', 'InstructionsText', 'String', d.titleGroup.instructions),
-    propLine('      ', 'Field1', 'String', d.titleGroup.showNameLine ? 'Name:' : ''),
-    propLine('      ', 'Field2', 'String', d.titleGroup.showClassLine ? 'Class:' : ''),
-    propLine('      ', 'Field3', 'String', d.titleGroup.showDateLine ? '<D>' : ''),
+    propLine(
+      '      ',
+      'Field1',
+      'String',
+      resolveTitleFieldLabel(d.titleGroup.showNameLine, d.titleGroup.field1Label, 'Name:')
+    ),
+    propLine(
+      '      ',
+      'Field2',
+      'String',
+      resolveTitleFieldLabel(d.titleGroup.showClassLine, d.titleGroup.field2Label, 'Class:')
+    ),
+    propLine(
+      '      ',
+      'Field3',
+      'String',
+      resolveTitleFieldLabel(d.titleGroup.showDateLine, d.titleGroup.field3Label, '<D>')
+    ),
     '    </DocumentTitleGroup>',
     '  </DocumentOptions>',
     '  <AnswerSheetOptions>',
@@ -662,9 +765,24 @@ function buildFreshXml(doc: TestDocument): string {
     propLine('      ', 'Visible', 'Boolean', boolStr(a.titleGroup.visible)),
     propLine('      ', 'TitleText', 'String', a.titleGroup.title),
     propLine('      ', 'InstructionsText', 'String', a.titleGroup.instructions),
-    propLine('      ', 'Field1', 'String', a.titleGroup.showNameLine ? 'Name:' : ''),
-    propLine('      ', 'Field2', 'String', a.titleGroup.showClassLine ? 'Class:' : ''),
-    propLine('      ', 'Field3', 'String', a.titleGroup.showDateLine ? '<D>' : ''),
+    propLine(
+      '      ',
+      'Field1',
+      'String',
+      resolveTitleFieldLabel(a.titleGroup.showNameLine, a.titleGroup.field1Label, 'Name:')
+    ),
+    propLine(
+      '      ',
+      'Field2',
+      'String',
+      resolveTitleFieldLabel(a.titleGroup.showClassLine, a.titleGroup.field2Label, 'Class:')
+    ),
+    propLine(
+      '      ',
+      'Field3',
+      'String',
+      resolveTitleFieldLabel(a.titleGroup.showDateLine, a.titleGroup.field3Label, '<D>')
+    ),
     '    </AnswerSheetTitleGroup>',
     '  </AnswerSheetOptions>',
     '  <SolutionOptions>',
@@ -681,7 +799,7 @@ function buildFreshXml(doc: TestDocument): string {
     propLine('    ', 'ShowNotes', 'Boolean', boolStr(sol.showNotes)),
     propLine('    ', 'NotesLeader', 'String', sol.notesLeader),
     '  </SolutionOptions>',
-    buildTestDataXml(doc.items),
+    buildTestDataXml(doc.items, rtfOptions, doc.preservedUnknownNodes),
     '</Test>',
   ];
 

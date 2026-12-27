@@ -75,6 +75,31 @@ fn open_file_in_new_window(
     Ok(label)
 }
 
+#[tauri::command]
+fn open_new_blank_window(app: AppHandle, window: Window) -> Result<String, String> {
+    let label = format!("doc-{}", NEXT_WINDOW_ID.fetch_add(1, Ordering::Relaxed));
+
+    let mut builder = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html".into()))
+        .title("FreeTST - Untitled.tst")
+        .inner_size(1200.0, 800.0)
+        .min_inner_size(800.0, 560.0)
+        .resizable(true);
+
+    if let (Ok(pos), Ok(scale)) = (window.outer_position(), window.scale_factor()) {
+        if scale > 0.0 {
+            let x = (pos.x as f64 / scale) + 32.0;
+            let y = (pos.y as f64 / scale) + 32.0;
+            builder = builder.position(x, y);
+        }
+    }
+
+    builder
+        .build()
+        .map_err(|err| format!("Failed to open new window: {}", err))?;
+
+    Ok(label)
+}
+
 fn find_cli_tst_arg() -> Option<String> {
     for arg in std::env::args().skip(1) {
         if arg.starts_with('-') {
@@ -100,7 +125,8 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .invoke_handler(tauri::generate_handler![
             get_startup_file,
-            open_file_in_new_window
+            open_file_in_new_window,
+            open_new_blank_window
         ])
         .run(tauri::generate_context!())
         .expect("error while running FreeTST");

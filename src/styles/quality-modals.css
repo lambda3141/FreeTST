@@ -1,0 +1,491 @@
+/* Classic Windows desktop modal enhancements for Quality, Duplicates, and Randomize tools */
+
+.modal-dialog.modal-quality {
+  width: 740px;
+}
+
+.modal-dialog.modal-randomize {
+  width: 620px;
+}
+
+/* Modal Tab Strip */
+.qm-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  border-bottom: 1px solid var(--border-dark);
+  padding: 0 2px;
+  margin-bottom: 2px;
+}
+
+.qm-tab {
+  height: 26px;
+  padding: 0 10px;
+  background: var(--bg-chrome);
+  border: 1px solid var(--border-color);
+  border-bottom: none;
+  border-radius: 2px 2px 0 0;
+  cursor: pointer;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  position: relative;
+  top: 1px;
+}
+
+.qm-tab:hover:not(.active) {
+  background: var(--bg-chrome-hover);
+}
+
+.qm-tab.active {
+  background: var(--bg-surface);
+  border-color: var(--border-dark);
+  border-bottom: 1px solid var(--bg-surface);
+  font-weight: 600;
+  color: var(--accent);
+}
+
+/* Summary Strip */
+.qm-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.qm-stat-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.qm-stat-value {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.qm-stat-label {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.qm-stat-err {
+  color: var(--key-red);
+}
+
+.qm-stat-warn {
+  color: #9a6700;
+}
+
+.qm-stat-ok {
+  color: #107c10;
+}
+
+/* Answer-Key Balance Bar Panel */
+.qm-key-panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qm-key-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.qm-key-title {
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: var(--text-muted);
+}
+
+.qm-key-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.qm-key-row {
+  display: grid;
+  grid-template-columns: 20px 1fr 82px;
+  align-items: center;
+  gap: 6px;
+}
+
+.qm-key-letter {
+  font-weight: 700;
+  text-align: center;
+  font-size: 11px;
+}
+
+.qm-key-track {
+  height: 12px;
+  background: #ececec;
+  border: 1px solid var(--border-color);
+  overflow: hidden;
+  position: relative;
+}
+
+.qm-key-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 120ms ease;
+}
+
+.qm-key-fill.is-skewed {
+  background: #c57b00;
+}
+
+.qm-key-meta {
+  font-size: 11px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.qm-key-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--text-muted);
+  border-top: 1px solid #e8e8e8;
+  padding-top: 5px;
+}
+
+/* Badges */
+.qm-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 700;
+  border-radius: 2px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.qm-badge-err {
+  background: #fde7e9;
+  border: 1px solid #e0a1a7;
+  color: var(--key-red);
+}
+
+.qm-badge-warn {
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: #7a5500;
+}
+
+.qm-badge-ok {
+  background: #dff6dd;
+  border: 1px solid #9fd89f;
+  color: #107c10;
+}
+
+.qm-badge-info {
+  background: var(--accent-soft);
+  border: 1px solid #9cc2e5;
+  color: var(--accent);
+}
+
+.qm-badge-muted {
+  background: #eeeeee;
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+}
+
+/* Filter Bar & Issue List */
+.qm-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.qm-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.qm-filter-btn {
+  height: 23px;
+  padding: 0 8px;
+  background: var(--bg-chrome);
+  border: 1px solid var(--border-color);
+  border-radius: 2px;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.qm-filter-btn:hover:not(.active) {
+  background: var(--bg-chrome-hover);
+}
+
+.qm-filter-btn.active {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.qm-issue-list {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  max-height: 310px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.qm-issue-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-bottom: 1px solid #e8e8e8;
+}
+
+.qm-issue-row:last-child {
+  border-bottom: none;
+}
+
+.qm-issue-row:nth-child(even) {
+  background: var(--bg-row-alt);
+}
+
+.qm-issue-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.qm-issue-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.qm-issue-qnum {
+  font-weight: 700;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.qm-issue-stem {
+  font-size: 11px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 420px;
+}
+
+.qm-issue-msg {
+  font-size: 12px;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+
+.qm-issue-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.qm-empty-box {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  padding: 16px 12px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.qm-empty-box.is-ok {
+  background: #f3fbf2;
+  border-color: #9fd89f;
+  color: #107c10;
+  font-weight: 600;
+}
+
+/* Duplicates Modal Controls */
+.qm-slider-bar {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  padding: 6px 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.qm-slider-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.qm-slider-input {
+  width: 150px;
+  cursor: pointer;
+}
+
+.qm-slider-val {
+  font-weight: 700;
+  min-width: 36px;
+  font-variant-numeric: tabular-nums;
+}
+
+.qm-dup-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.qm-dup-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qm-dup-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid #ececec;
+  padding-bottom: 4px;
+}
+
+.qm-dup-item-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.qm-dup-item-row + .qm-dup-item-row {
+  border-top: 1px dashed #e2e2e2;
+  padding-top: 5px;
+}
+
+.qm-dup-item-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.qm-dup-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* Randomize Modal Sections & Multi-Version Preview */
+.qm-section {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.qm-section-title {
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: var(--text-muted);
+  border-bottom: 1px solid #e8e8e8;
+  padding-bottom: 3px;
+}
+
+.qm-version-preview {
+  background: var(--bg-row-alt);
+  border: 1px solid var(--border-color);
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.qm-version-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.qm-version-file {
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qm-version-dist {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.qm-status-banner {
+  padding: 6px 8px;
+  font-size: 11px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+}
+
+.qm-status-banner.is-success {
+  background: #f3fbf2;
+  border-color: #9fd89f;
+  color: #107c10;
+}
+
+.qm-status-banner.is-error {
+  background: #fde7e9;
+  border-color: #e0a1a7;
+  color: var(--key-red);
+}
+
+.qm-note-text {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.35;
+}

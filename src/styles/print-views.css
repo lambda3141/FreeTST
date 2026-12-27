@@ -1,0 +1,284 @@
+/* Dynamic Paper Sizing (Screen) */
+.paper-sheet:not(.is-fullscreen) {
+  width: var(--paper-width, 8.5in);
+  min-height: var(--paper-min-height, 11in);
+  padding:
+    var(--paper-pad-top, 0.6in)
+    var(--paper-pad-right, 0.65in)
+    var(--paper-pad-bottom, 0.6in)
+    var(--paper-pad-left, 0.65in);
+}
+
+.paper-sheet {
+  font-size: var(--screen-font-size, var(--doc-font-size, 11pt));
+}
+
+.paper-sheet .paper-questions {
+  column-count: var(--screen-cols, var(--doc-cols, 1));
+}
+
+/* Full Screen Compact Mode: hide chrome ONLY on screen (never unmount, restored in @media print) */
+.paper-sheet.is-fullscreen.is-compact .paper-header,
+.paper-sheet.is-fullscreen.is-compact .paper-footer,
+.paper-sheet.is-fullscreen.is-compact .paper-title-group,
+.paper-sheet.is-fullscreen.is-compact .paper-saq-extra-lines {
+  display: none;
+}
+
+.paper-sheet.is-fullscreen.is-compact .paper-saq-answer.with-lines {
+  background-image: none;
+  line-height: 1.24;
+}
+
+.paper-sheet.is-fullscreen.is-compact .paper-saq-lines .paper-saq-line:nth-child(n + 2) {
+  display: none;
+}
+
+/* Options Panel: Page Setup, Margin Grid & Color Picker */
+.options-panel .select-input {
+  max-width: 138px;
+}
+
+.margin-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 8px;
+}
+
+.margin-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.margin-input {
+  width: 54px;
+  height: 22px;
+  padding: 1px 4px;
+}
+
+.margin-presets {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.margin-presets-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-right: auto;
+}
+
+.color-picker-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.color-input {
+  width: 28px;
+  height: 22px;
+  padding: 1px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  cursor: pointer;
+}
+
+.color-hex-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Answer Sheet Enhancements */
+.as-marks-right {
+  margin-left: auto;
+}
+
+.as-bubble.filled {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.as-saq-label {
+  color: var(--text-muted);
+  font-size: 0.9em;
+}
+
+/* Compact 1-Page Answer Key Grid (4 columns, top-to-bottom per column) */
+.compact-key-meta {
+  font-size: 0.85em;
+  color: #444444;
+  margin-top: 2px;
+}
+
+.compact-key-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: column;
+  column-gap: 12px;
+  row-gap: 0;
+  border-top: 1px solid #666666;
+  border-bottom: 1px solid #666666;
+  padding: 4px 0;
+}
+
+.compact-key-cell {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 4px;
+  border-bottom: 1px solid #e6e6e6;
+  font-size: 0.9em;
+  line-height: 1.3;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.compact-key-num {
+  font-weight: 700;
+  min-width: 24px;
+  text-align: right;
+  color: #111111;
+  font-variant-numeric: tabular-nums;
+}
+
+.compact-key-ans {
+  font-weight: 700;
+}
+
+.compact-key-marks {
+  margin-left: auto;
+  font-size: 0.85em;
+  color: #555555;
+  white-space: nowrap;
+}
+
+.compact-saq-section {
+  margin-top: 10px;
+}
+
+.compact-saq-heading {
+  font-size: 0.95em;
+  font-weight: 700;
+  margin: 0 0 4px 0;
+  padding-bottom: 2px;
+  border-bottom: 1px solid #666666;
+}
+
+.compact-saq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.compact-saq-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 0;
+  border-bottom: 1px dotted #cccccc;
+  font-size: 0.9em;
+  line-height: 1.35;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.compact-saq-answer {
+  flex: 1;
+  white-space: pre-wrap;
+}
+
+.compact-saq-empty {
+  color: #666666;
+  font-style: italic;
+}
+
+/* Print Overrides */
+@media print {
+  /* Hide inline screen header/footer so @page margin boxes render them without duplicating on page 1 */
+  .paper-sheet .paper-header,
+  .paper-sheet .paper-footer {
+    display: none !important;
+  }
+
+  /* Restore configured document layout even when Ctrl+P is triggered from Full Screen / Compact View */
+  .paper-sheet,
+  .paper-sheet:not(.is-fullscreen),
+  .paper-sheet.is-fullscreen,
+  .paper-sheet.is-fullscreen.is-compact {
+    border: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    font-size: var(--doc-font-size, 11pt) !important;
+    line-height: 1.4 !important;
+  }
+
+  .paper-sheet.is-fullscreen.is-compact .paper-title-group {
+    display: block !important;
+  }
+
+  .paper-sheet.is-fullscreen .paper-title-group,
+  .paper-sheet.is-fullscreen.is-compact .paper-title-group {
+    margin-bottom: 14px !important;
+    padding-bottom: 8px !important;
+  }
+
+  .paper-sheet .paper-questions,
+  .paper-sheet.is-fullscreen .paper-questions,
+  .paper-sheet.is-fullscreen.is-compact .paper-questions {
+    column-count: var(--doc-cols, 1) !important;
+    column-rule: var(--doc-col-rule, none) !important;
+  }
+
+  .paper-sheet.is-fullscreen .paper-question,
+  .paper-sheet.is-fullscreen.is-compact .paper-question {
+    margin-bottom: 12px !important;
+  }
+
+  .paper-sheet.is-fullscreen.is-compact .paper-choices {
+    margin-top: 4px !important;
+    margin-left: 24px !important;
+    gap: 2px 14px !important;
+  }
+
+  .paper-sheet.is-fullscreen.is-compact .paper-saq-answer {
+    margin-top: 4px !important;
+    margin-left: 24px !important;
+  }
+
+  .paper-sheet.is-fullscreen.is-compact .paper-saq-answer.with-lines {
+    line-height: 22px !important;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 21px,
+      #555555 21px,
+      #555555 22px
+    ) !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .paper-sheet.is-fullscreen.is-compact .paper-saq-extra-lines,
+  .paper-sheet.is-fullscreen.is-compact .paper-saq-lines .paper-saq-line {
+    display: block !important;
+  }
+
+  .as-bubble.filled {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .compact-key-cell,
+  .compact-saq-row {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

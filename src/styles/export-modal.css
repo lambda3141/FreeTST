@@ -1,0 +1,204 @@
+/* Export Other Formats Modal (Word .docx, Moodle GIFT, IMS QTI 2.1, OMR/ZipGrade CSV) */
+
+.export-other-dialog {
+  width: 740px;
+}
+
+.export-format-tabs {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.export-format-tab {
+  height: 26px;
+  padding: 0 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: 2px;
+  cursor: pointer;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.export-format-tab:hover {
+  background: var(--bg-chrome-hover);
+  border-color: var(--border-dark);
+}
+
+.export-format-tab.active {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.export-format-ext {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  opacity: 0.85;
+}
+
+.export-options-box {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.export-options-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.export-title-input {
+  flex: 1;
+  min-width: 220px;
+}
+
+.export-preview-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.export-filename-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  padding: 1px 6px;
+  border-radius: 2px;
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.export-docx-summary {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.export-docx-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 16px;
+}
+
+.export-docx-kv {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid #ececec;
+  padding-bottom: 3px;
+  font-size: 11px;
+}
+
+.export-docx-k {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.export-docx-v {
+  color: var(--text-primary);
+  text-align: right;
+}
+
+.export-docx-sample-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.export-docx-sample-list {
+  border: 1px solid var(--border-color);
+  background: #fafafa;
+  max-height: 155px;
+  overflow-y: auto;
+}
+
+.export-docx-sample-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px;
+  border-bottom: 1px solid #ececec;
+  font-size: 11px;
+}
+
+.export-docx-sample-row:last-child {
+  border-bottom: none;
+}
+
+.export-docx-sample-num {
+  width: 24px;
+  text-align: right;
+  font-weight: 600;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.export-type-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.export-type-pill.is-saq {
+  background: #f0ece2;
+  border-color: #9e8c66;
+  color: #5c4d2d;
+}
+
+.export-docx-sample-stem {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.export-docx-sample-key {
+  font-weight: 700;
+  color: var(--key-red);
+  flex-shrink: 0;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.export-docx-more {
+  padding: 4px 7px;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.export-hint-note {
+  font-size: 11px;
+  color: var(--text-muted);
+}

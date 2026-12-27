@@ -2,15 +2,29 @@
  * Minimal Calibri RTF encoder and decoder for Schoolhouse Test (.tst) files.
  */
 
+export interface PlainTextToRtfOptions {
+  fontFamily?: string;
+  fontSizePt?: number;
+}
+
 /**
- * Converts plain text into a minimal valid Calibri RTF string.
+ * Converts plain text into a minimal valid RTF string.
  * Escapes `\`, `{`, `}`, converts newlines to `\par`, and encodes non-ASCII
  * characters using RTF Unicode escapes (`\uN?`).
+ * Defaults to Calibri 12pt (`\fs24`) when options are omitted.
  */
-export function plainTextToRtf(text: string): string {
+export function plainTextToRtf(text: string, options?: PlainTextToRtfOptions): string {
   if (!text) {
     return '';
   }
+
+  const rawFontFamily = options?.fontFamily?.trim() || 'Calibri';
+  const safeFontFamily = rawFontFamily.replace(/[\\{};]/g, '') || 'Calibri';
+  const rawFontSize = options?.fontSizePt;
+  const halfPoints =
+    typeof rawFontSize === 'number' && Number.isFinite(rawFontSize) && rawFontSize > 0
+      ? Math.max(2, Math.round(rawFontSize * 2))
+      : 24;
 
   const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   let body = '';
@@ -40,9 +54,9 @@ export function plainTextToRtf(text: string): string {
 
   return (
     '{\\rtf1\\ansi\\ansicpg1252\\deff0\\nouicompat\\deflang1033' +
-    '{\\fonttbl{\\f0\\fnil Calibri;}}\r\n' +
+    `{\\fonttbl{\\f0\\fnil ${safeFontFamily};}}\r\n` +
     '\\viewkind4\\uc1 \r\n' +
-    `\\pard\\f0\\fs24 ${body}\\par\r\n` +
+    `\\pard\\f0\\fs${halfPoints} ${body}\\par\r\n` +
     '}\r\n'
   );
 }

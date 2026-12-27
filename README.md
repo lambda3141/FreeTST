@@ -14,12 +14,13 @@ I built FreeTST for personal use in my own workspace because Schoolhouse Test is
 
 ## Features
 
-- **Two-way `.tst` compatibility**: Open and save Schoolhouse Test 6 `.tst` files while preserving untouched XML layout sections, UTF-8 BOM, derived counters, and synced Calibri RTF wrappers.
-- **SBA MCQs and SAQs**: Fast plain-text-first editing in a dense, classic Windows desktop layout.
-- **Direct `.txt` and `.tst` import, plus `.txt` export**: Import MCQs (Aiken-style `A.`/`B.`/`C.`/`D.` + `Answer: X`) and SAQs (stem + `Model answer:`) directly from Notepad / Notepad++ files (automatically stripping manual question numbers like `Q1.`, `1.`), merge questions from other `.tst` files with filtering and duplicate skipping, and export back to `.txt`.
-- **Four Views + Full-Screen Key Mode**: Design View, Document View (student paper, Answer Key toggle, and in-window Full-Screen mode with Auto Fit / 1–4 columns), Answer Sheet View, and Solution View, with `@media print` / `@page` PDF printing.
-- **Tools**: Deterministic seeded version randomization (questions and unlocked choices), find/replace, bulk marks, and duplicate stem detection.
-- **Native Windows desktop app**: Built with Tauri v2 (TypeScript + React + Rust + WebView2) with `.tst` file association in the MSI installer.
+- **Two-way `.tst` compatibility**: Open and save Schoolhouse Test 6 `.tst` files while preserving untouched XML layout sections, custom title labels, non-MCQ/SAQ elements, UTF-8 BOM, derived counters, and synced RTF wrappers.
+- **SBA MCQs and SAQs**: Fast plain-text-first editing in a dense, classic Windows desktop layout with search/filtering, multi-select batch editing, drag-to-reorder, Category/Level/Group metadata, undo/redo, crash-recovery drafts, and Recent Files.
+- **SBA Item-Quality Linter**: Flags structural issues and common medical-exam item-writing flaws (longest-option cues, absolute terms, unemphasized negative stems, unordered/unlocked numeric or All/None choices) with one-click fixes.
+- **Direct `.txt` and `.tst` import, plus Word, LMS & OMR exports**: Import MCQ, SAQ, or mixed `.txt` files (stripping manual numbering and preserving `Notes:`), merge questions from other `.tst` files, and export to `.txt`, Word `.docx`, Moodle GIFT, IMS QTI 2.1 XML, and OMR / ZipGrade CSV.
+- **Four Views + Full-Screen Key Mode**: Design View, Document View (dynamic A4/Letter/Legal Page Setup, running print headers/footers with page numbers, Answer Key toggle, and Full-Screen mode), Answer Sheet View (with 4-column Compact Key Grid), and Solution View.
+- **Tools**: Deterministic and balanced randomization, multi-version Paper A / B / C batch generation with cross-reference CSV, live MCQ key-balance stats, find/replace, scoped bulk marks, and exact + near-duplicate stem detection.
+- **Native Windows desktop app**: Built with Tauri v2 (TypeScript + React + Rust + WebView2) with multi-window drag-and-drop and `.tst` file association in the MSI installer.
 
 ## Screenshots
 
